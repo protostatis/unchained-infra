@@ -27,6 +27,9 @@ live at the repo root.
 
 ## Specialized docs
 
+- [discovery-analytics.md](./discovery-analytics.md): discovery and activation
+  measurements, experiment flags and reporting limits.
+
 - [streaming.md](./streaming.md): live-stream subsystem
 - [mcp-local-browser-guide.md](./mcp-local-browser-guide.md): production
   quickstart for controlling local Chrome through MCP

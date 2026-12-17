@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from aiohttp import web
 
 
@@ -47,7 +49,7 @@ async def handle_analytics_event(request: web.Request) -> web.Response:
         latency_ms=payload["latency_ms"],
         meta=payload["meta"],
         status_code=204,
-        dedupe_ttl_s=0.75,
+        dedupe_ttl_s=0 if payload["event"].startswith("discovery_") else 0.75,
     )
     return web.json_response({"ok": True})
 
@@ -100,7 +102,7 @@ async def handle_analytics_events(request: web.Request) -> web.Response:
             latency_ms=payload["latency_ms"],
             meta=payload["meta"],
             status_code=204,
-            dedupe_ttl_s=0.75,
+            dedupe_ttl_s=0 if payload["event"].startswith("discovery_") else 0.75,
         )
         if ok:
             accepted += 1
@@ -121,6 +123,10 @@ async def handle_admin_analytics_funnel(request: web.Request) -> web.Response:
         return web.json_response({"error": "days must be an integer"}, status=400)
     exclude_registered = raw_exclude_registered not in {"0", "false", "no", "off"}
     try:
+        if funnel == "discovery":
+            from web_app.discovery_report import discovery_report
+            # Registration is an outcome, not an exclusion for these cohorts.
+            return web.json_response(await asyncio.to_thread(discovery_report, core._analytics, days))
         payload = core._analytics.funnel_report(
             funnel=funnel,
             days=days,

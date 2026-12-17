@@ -272,6 +272,7 @@ class FirstLookRunAnalyticsTests(unittest.IsolatedAsyncioTestCase):
         terminal = self._events(core, "first_look_run_terminal")
         self.assertEqual(len(accepted), 1)
         self.assertEqual(len(terminal), 1)
+        self.assertEqual(response.headers['X-Unchained-Demo-Run'], accepted[0]['meta']['run_id'])
         dispatched = core.socket.messages[-1]
         self.assertEqual(dispatched["model"], "nvidia/nemotron-3.5-lightning:free")
         self.assertTrue(dispatched.get("billing_run_id"))

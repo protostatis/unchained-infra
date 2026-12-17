@@ -16,18 +16,21 @@ import httpx
 from aiohttp import web
 
 
+from web_app import discovery
 from web_app.core import get_core as _core
 
 
 _FACEBOOK_OAUTH_STATE_COOKIE = "uc_fb_oauth_state"
 _FACEBOOK_OAUTH_SOURCE_COOKIE = "uc_fb_oauth_source"
 _FACEBOOK_OAUTH_NEXT_COOKIE = "uc_fb_oauth_next"
+_FACEBOOK_TAB_COOKIE = "uc_fb_oauth_tab"
 _FACEBOOK_OAUTH_MAX_AGE = 600
 _FACEBOOK_DIALOG_URL_DEFAULT = "https://www.facebook.com/v22.0/dialog/oauth"
 _FACEBOOK_GRAPH_BASE_DEFAULT = "https://graph.facebook.com/v22.0"
 _GITHUB_OAUTH_STATE_COOKIE = "uc_gh_oauth_state"
 _GITHUB_OAUTH_SOURCE_COOKIE = "uc_gh_oauth_source"
 _GITHUB_OAUTH_NEXT_COOKIE = "uc_gh_oauth_next"
+_GITHUB_TAB_COOKIE = "uc_gh_oauth_tab"
 _GITHUB_OAUTH_MAX_AGE = 600
 _GITHUB_AUTHORIZE_URL_DEFAULT = "https://github.com/login/oauth/authorize"
 _GITHUB_TOKEN_URL_DEFAULT = "https://github.com/login/oauth/access_token"
@@ -261,7 +264,7 @@ def _set_facebook_oauth_cookie(
 
 def _clear_facebook_oauth_cookies(response: web.StreamResponse, request: web.Request | None = None) -> None:
     domain = _core()._cookie_domain(request) if request else None
-    for cookie in (_FACEBOOK_OAUTH_STATE_COOKIE, _FACEBOOK_OAUTH_SOURCE_COOKIE, _FACEBOOK_OAUTH_NEXT_COOKIE):
+    for cookie in (_FACEBOOK_OAUTH_STATE_COOKIE, _FACEBOOK_OAUTH_SOURCE_COOKIE, _FACEBOOK_OAUTH_NEXT_COOKIE, _FACEBOOK_TAB_COOKIE):
         response.del_cookie(cookie, path="/")
         if domain:
             response.del_cookie(cookie, path="/", domain=domain)
@@ -289,7 +292,7 @@ def _set_github_oauth_cookie(
 
 def _clear_github_oauth_cookies(response: web.StreamResponse, request: web.Request | None = None) -> None:
     domain = _core()._cookie_domain(request) if request else None
-    for cookie in (_GITHUB_OAUTH_STATE_COOKIE, _GITHUB_OAUTH_SOURCE_COOKIE, _GITHUB_OAUTH_NEXT_COOKIE):
+    for cookie in (_GITHUB_OAUTH_STATE_COOKIE, _GITHUB_OAUTH_SOURCE_COOKIE, _GITHUB_OAUTH_NEXT_COOKIE, _GITHUB_TAB_COOKIE):
         response.del_cookie(cookie, path="/")
         if domain:
             response.del_cookie(cookie, path="/", domain=domain)
@@ -630,6 +633,8 @@ async def handle_facebook_start(request: web.Request) -> web.Response:
     _set_facebook_oauth_cookie(core, resp, request, _FACEBOOK_OAUTH_STATE_COOKIE, state)
     _set_facebook_oauth_cookie(core, resp, request, _FACEBOOK_OAUTH_SOURCE_COOKIE, source)
     _set_facebook_oauth_cookie(core, resp, request, _FACEBOOK_OAUTH_NEXT_COOKIE, next_path)
+    _set_facebook_oauth_cookie(core, resp, request, _FACEBOOK_TAB_COOKIE, discovery.tab_cookie(request, "uc_start_tab"))
+    resp.del_cookie("uc_start_tab", path="/auth/facebook/start")
     core._track_event(
         request,
         "auth_facebook_attempt",
@@ -886,6 +891,7 @@ async def handle_facebook_callback(request: web.Request) -> web.Response:
         core._track_event(
             request,
             "signup_created",
+            session_id=discovery.tab_cookie(request, _FACEBOOK_TAB_COOKIE),
             user_id=user["user_id"],
             user_type="trial",
             source=source,
@@ -928,6 +934,7 @@ async def handle_facebook_callback(request: web.Request) -> web.Response:
     core._track_event(
         request,
         "signup_created",
+        session_id=discovery.tab_cookie(request, _FACEBOOK_TAB_COOKIE),
         user_id=user["user_id"],
         user_type=user_type,
         source=source,
@@ -978,6 +985,8 @@ async def handle_github_start(request: web.Request) -> web.Response:
     _set_github_oauth_cookie(core, resp, request, _GITHUB_OAUTH_STATE_COOKIE, state)
     _set_github_oauth_cookie(core, resp, request, _GITHUB_OAUTH_SOURCE_COOKIE, source)
     _set_github_oauth_cookie(core, resp, request, _GITHUB_OAUTH_NEXT_COOKIE, next_path)
+    _set_github_oauth_cookie(core, resp, request, _GITHUB_TAB_COOKIE, discovery.tab_cookie(request, "uc_start_tab"))
+    resp.del_cookie("uc_start_tab", path="/auth/github/start")
     core._track_event(
         request,
         "auth_github_attempt",
@@ -1287,6 +1296,7 @@ async def handle_github_callback(request: web.Request) -> web.Response:
         core._track_event(
             request,
             "signup_created",
+            session_id=discovery.tab_cookie(request, _GITHUB_TAB_COOKIE),
             user_id=user["user_id"],
             user_type="trial",
             source=source,
@@ -1329,6 +1339,7 @@ async def handle_github_callback(request: web.Request) -> web.Response:
     core._track_event(
         request,
         "signup_created",
+        session_id=discovery.tab_cookie(request, _GITHUB_TAB_COOKIE),
         user_id=user["user_id"],
         user_type=user_type,
         source=source,

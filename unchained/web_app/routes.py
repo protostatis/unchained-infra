@@ -113,6 +113,7 @@ ROUTE_SPECS: tuple[RouteSpec, ...] = (
     ("GET", "/first-look-preview", "web_app.handlers.pages:handle_first_look_preview_page"),
     ("GET", "/demo", "web_app.handlers.pages:handle_demo_page"),
     ("GET", "/mcp", "web_app.handlers.pages:handle_mcp_page"),
+    ("GET", "/mcp/setup", "web_app.handlers.pages:handle_mcp_page"),
     ("GET", "/r/{slug}", "web_app.handlers.pages:handle_published_result"),
     ("POST", "/web/publish-result", "web_app.handlers.pages:handle_publish_result"),
     ("GET", "/web/publish/pending", "web_app.handlers.pages:handle_pending_results"),

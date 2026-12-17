@@ -489,7 +489,13 @@ class TestLandingVariantAnalytics(unittest.IsolatedAsyncioTestCase):
                             template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL),
                             web.GOOGLE_CLIENT_ID,
                         )
-                        self.assertEqual(response.text, expected_html)
+                        with sqlite3.connect(db_path) as connection:
+                            view = connection.execute(
+                                'SELECT page_view_id FROM analytics_events ORDER BY id DESC LIMIT 1'
+                            ).fetchone()[0]
+                        connection.close()
+                        self.assertIn(f'data-uc-view="{view}"', response.text)
+                        self.assertEqual(response.text.replace(f' data-uc-view="{view}"', ''), expected_html)
 
                 head_request = SimpleNamespace(
                     headers={
