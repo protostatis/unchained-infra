@@ -15,6 +15,8 @@ _SIGNALS = {
     "discovery_primary_click",
 }
 _DEMO_SIGNALS = {"discovery_ready", "discovery_unavailable", "discovery_result_visible"}
+CLIENT_SIGNALS = _SIGNALS | _DEMO_SIGNALS
+RUN_ID = re.compile(r"[a-f0-9]{20}")
 
 
 def new_page_id():
@@ -46,8 +48,8 @@ def client_signal(raw):
         return None, "invalid discovery signal"
     meta = {}
     if event == "discovery_result_visible":
-        run = str(raw.get("run_id", ""))
-        if not re.fullmatch(r"[a-f0-9]{20}", run):
+        run = raw.get("run_id")
+        if not isinstance(run, str) or not RUN_ID.fullmatch(run):
             return None, "invalid run"
         meta["run_id"] = run
     return {

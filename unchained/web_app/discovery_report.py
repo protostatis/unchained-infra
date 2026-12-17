@@ -5,7 +5,7 @@ import sqlite3
 import time
 from collections import Counter, defaultdict
 
-from web_app.discovery import ARMS
+from web_app.discovery import ARMS, CLIENT_SIGNALS, RUN_ID
 
 WINDOW = 30 * 60
 
@@ -106,10 +106,12 @@ def discovery_report(store, days, *, now=None):
         rows = conn.execute(
             """
             SELECT ts, event, route, source, page_view_id, session_id, user_id, is_bot, meta_json, cta_id
-            FROM analytics_events WHERE ts >= ? AND ts < ? AND (
+            FROM analytics_events WHERE ingest_version = 1 AND ts >= ? AND ts < ? AND (
               (event='page_view' AND route IN ('/', '/first-look') AND page_view_id GLOB 'dp-*')
-              OR event GLOB 'discovery_*' OR event GLOB 'first_look_run_*'
-              OR event GLOB 'workspace_bridge_*' OR event GLOB 'workspace_task_*'
+              OR event GLOB 'discovery_*'
+              OR event IN ('first_look_run_accepted','first_look_run_rejected','first_look_run_terminal',
+                           'workspace_bridge_online','workspace_bridge_offline',
+                           'workspace_task_accepted','workspace_task_terminal')
               OR (event='cta_click' AND cta_id IN ('first_look_complete_trial','first_look_complete_install'))
               OR event='signup_created') ORDER BY ts, id
         """,
@@ -117,8 +119,20 @@ def discovery_report(store, days, *, now=None):
         )
         for raw in rows:
             row = dict(raw)
-            row["meta"] = json.loads(row.pop("meta_json") or "{}")
             pid, sid, event = row["page_view_id"], row["session_id"], row["event"]
+            if event.startswith("discovery_") and event not in CLIENT_SIGNALS:
+                continue
+            try:
+                meta = json.loads(row.pop("meta_json") or "{}")
+            except (ValueError, TypeError, RecursionError):
+                continue
+            if not isinstance(meta, dict):
+                continue
+            if event.startswith(("first_look_run_", "workspace_task_")) or event == "discovery_result_visible":
+                run = meta.get("run_id")
+                if not isinstance(run, str) or not RUN_ID.fullmatch(run):
+                    continue
+            row["meta"] = meta
             if event == "page_view":
                 pages[pid] = row
             elif event == "discovery_automation":

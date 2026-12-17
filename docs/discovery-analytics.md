@@ -3,7 +3,9 @@
 `GET /admin/analytics/funnel?funnel=discovery&days=28` returns aggregate counts
 to authenticated admins. The range is 1–90 days. Start with both flags off;
 the measurements are independent of the experiments. There is no backfill of
-browser engagement from historic requests.
+browser engagement from historic requests. The report and its retry index use
+only records marked by the new writer; historical IDs are neither trusted nor
+required to be unique.
 
 ## What to compare
 
@@ -25,6 +27,13 @@ and `window_still_open` before interpreting outcomes. Compare
 offline that connected. A quick successful click may precede the visibility
 threshold; do not select a winner using clicks or only exposed sessions.
 Small samples or uneven telemetry coverage are inconclusive.
+
+The homepage comparison includes signed-in traffic (`signed_in_at_entry`).
+It measures first observed tasks after entry, not first-ever use by new users.
+The browser session cookie assigns the arm; tabs from one browser are not
+independent experimental units. Signup and task counters are tab-level signals:
+someone switching accounts can contribute both without converting one account.
+Completion CTA clicks are linked to the page, not to a specific viewed run.
 
 ## Counting rules
 

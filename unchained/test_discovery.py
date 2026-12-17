@@ -3,9 +3,11 @@
 import json
 import os
 import re
+import sqlite3
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -39,6 +41,69 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         payload, error = web._coerce_analytics_event_payload(raw, None)
         self.assertFalse(error)
         return self.store.track(**payload)
+
+    def test_upgrade_preserves_duplicate_legacy_ids_without_importing_old_journeys(self):
+        path = self.store.db_path + ".legacy"
+        page = discovery.new_page_id()
+        load_id = f"discovery_loaded:{page}:"
+        rows = [
+            ("page_view", "page", "{}"),
+            ("discovery_loaded", load_id, "{}"),
+            ("discovery_loaded", load_id, "{}"),
+            ("discovery_result_visible", "result", '{"run_id":["invalid"]}'),
+            ("first_look_run_accepted", "old-run", json.dumps({"run_id": RUN})),
+            ("cta_click", "reused", "{}"),
+            ("cta_click", "reused", "{}"),
+        ]
+        with closing(sqlite3.connect(path)) as conn, conn:
+            conn.execute("""CREATE TABLE analytics_events (
+                id INTEGER PRIMARY KEY, ts REAL, event TEXT, event_id TEXT, session_id TEXT,
+                page_view_id TEXT, visitor_id TEXT, user_id TEXT, user_type TEXT, route TEXT,
+                referrer_path TEXT, source TEXT, status_code INTEGER, meta_json TEXT)""")
+            conn.executemany(
+                """INSERT INTO analytics_events
+                   (ts, session_id, page_view_id, route, source, event, event_id, meta_json)
+                   VALUES (?, ?, ?, '/first-look', 'server', ?, ?, ?)""",
+                [(time.time() - 10, SESSION, page, *row) for row in rows],
+            )
+
+        self.store = AnalyticsStore(path)
+        before = discovery_report(self.store, 1)
+        self.assertFalse(before["cohorts"])
+        self.assertEqual(before["coverage"]["server_starts"], 0)
+        self.store.track("page_view", route="/first-look", page_view_id=page)
+        self.assertTrue(self.signal(page, "discovery_loaded"))
+        self.store = AnalyticsStore(path)
+        self.assertFalse(self.signal(page, "discovery_loaded"))
+        self.assertEqual(discovery_report(self.store, 1)["cohorts"]["demo_other"]["sessions"], 1)
+        with self.store._conn_ctx() as conn:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT event, event_id, meta_json FROM analytics_events WHERE ingest_version IS NULL ORDER BY id"
+                ).fetchall(),
+                rows,
+            )
+
+    def test_report_skips_invalid_run_metadata_and_unknown_signal_names(self):
+        page = discovery.new_page_id()
+        self.store.track("page_view", route="/first-look", page_view_id=page)
+        self.signal(page, "discovery_loaded")
+        for event in (
+            "first_look_run_accepted",
+            "discovery_result_visible",
+            "discovery_first_task_completed",
+        ):
+            self.store.track(
+                event,
+                route="/first-look",
+                page_view_id=page,
+                session_id=SESSION,
+                source="server",
+                meta={"run_id": ["invalid"]},
+            )
+        report = discovery_report(self.store, 1)
+        self.assertEqual(report["coverage"]["server_starts"], 0)
+        self.assertNotIn("first_task_completed", report["cohorts"]["demo_other"])
 
     async def test_real_navigation_ids_and_session_stable_opt_in(self):
         request = make_mocked_request("GET", "/?landing_variant=workspace_first_v1")

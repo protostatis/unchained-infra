@@ -171,6 +171,9 @@ class AnalyticsStore:
     """SQLite-backed event storage + funnel summaries."""
 
     _EVENT_COLUMNS: dict[str, str] = {
+        # No default or backfill. Older writers accepted client-selected event
+        # names and IDs, even ones that look like today's discovery protocol.
+        "ingest_version": "INTEGER",
         "event_id": "TEXT",
         "session_id": "TEXT",
         "page_view_id": "TEXT",
@@ -323,10 +326,8 @@ class AnalyticsStore:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_route_effective_ts ON analytics_events(route_effective, ts)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_session_ts ON analytics_events(session_id, ts)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_page_view_ts ON analytics_events(page_view_id, ts)")
-            # Only the new bounded client protocol has deterministic event IDs.
-            # Leave historic and third-party IDs (which can repeat) untouched.
-            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_discovery_signal "
-                         "ON analytics_events(event_id) WHERE event_id GLOB 'discovery_*:dp-*' "
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_discovery_v1_signal "
+                         "ON analytics_events(event_id) WHERE ingest_version = 1 "
                          "AND event GLOB 'discovery_*'")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_sessions_visitor_last ON analytics_sessions(visitor_id, last_ts)")
 
@@ -525,8 +526,8 @@ class AnalyticsStore:
             inserted = conn.execute(
                 "INSERT INTO analytics_events (ts, event, event_id, session_id, page_view_id, visitor_id, user_id, user_type, route, "
                 "route_intended, route_effective, referrer_path, referrer_host, user_agent_hash, user_agent_class, is_bot, "
-                "source, gate_type, cta_id, error_code, status_code, latency_ms, meta_json) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "source, gate_type, cta_id, error_code, status_code, latency_ms, meta_json, ingest_version) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) "
                 "ON CONFLICT DO NOTHING",
                 (
                     ts,
