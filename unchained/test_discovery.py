@@ -219,6 +219,32 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
                 html.index("window.fetch = function"), html.index('id="signed-chat-reconnect-runtime"')
             )
 
+    async def test_failed_workspace_dispatch_does_not_create_a_task_terminal(self):
+        turn = ChatTurnState(owner_user_id="personal", owner_key_hash="key", session_id="chat", req_id="req")
+        activation = {
+            "session_id": SESSION,
+            "route": "/trial",
+            "user_id": "personal",
+            "source": "server",
+            "page_view_id": "pv-mq9nf310-ab123456",
+        }
+        core = SimpleNamespace(_track_event=Mock())
+        ws = SimpleNamespace(send_json=AsyncMock(side_effect=ConnectionError("agent unavailable")))
+        with self.assertRaises(ConnectionError):
+            await chat_stream._send_workspace_turn(core, None, turn, ws, {"type": "user_message"}, activation)
+        self.assertIsNone(turn.activation_context)
+        with patch.object(chat_stream, "_broadcast_overlay"), patch.object(chat_stream, "_finish_credit_run"):
+            chat_stream._publish_turn_failure(core, turn, "Failed to reach chat agent")
+        core._track_event.assert_not_called()
+
+        ws = SimpleNamespace(send_json=AsyncMock())
+        await chat_stream._send_workspace_turn(core, None, turn, ws, {"type": "user_message"}, activation)
+        self.assertRegex(turn.activation_context["meta"]["run_id"], r"^[a-f0-9]{20}$")
+        core._track_event.assert_called_once()
+        accepted = core._track_event.call_args
+        self.assertEqual(accepted.args[1], "workspace_task_accepted")
+        self.assertEqual(accepted.kwargs["meta"]["run_id"], turn.activation_context["meta"]["run_id"])
+
     async def test_closed_cohort_bridge_transition_and_first_tool_task(self):
         now = time.time()
         home = discovery.new_page_id()

@@ -17,7 +17,8 @@ required to be unique.
 - `UNCHAINED_LANDING_EXPERIMENT=1` gives the default homepage a 50/50 choice of
   `demo_first_v1` or `workspace_first_v1`. Only the primary hero action changes.
   A session cookie stores the arm, not an identifier. UI previews do not enroll.
-  Setting either flag to `0` restores the original experience.
+  A new browser session may be assigned again. Setting either flag to `0`
+  restores the original experience.
 
 Check `requests`, `unmatched_requests`, `client_loads`, `mixed_arm_sessions`,
 and `window_still_open` before interpreting outcomes. Compare
@@ -49,6 +50,8 @@ Completion CTA clicks are linked to the page, not to a specific viewed run.
   unfinished windows. `revisited_in_tab` means another matched request at
   least 30 minutes later, **not** a returning person. Registration is an
   outcome and never retroactively removes a tab. Absent counters are zero.
+  `visible_*`, `closed_*`, and `closed_visible_*` are prefixed subset views
+  of the unprefixed steps, not additional funnel steps.
 - `visible` requires three continuous foreground seconds. `cta_seen` requires
   at least half a primary control in the viewport for one foreground second.
   `interaction` requires a trusted pointer, keyboard or click event. These

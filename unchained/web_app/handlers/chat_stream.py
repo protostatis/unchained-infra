@@ -418,6 +418,30 @@ def _publish_turn_event(core, turn, event: dict) -> dict | None:
     return published
 
 
+async def _send_workspace_turn(core, request, turn, ws, ws_msg, activation) -> None:
+    """Send first; only count an accepted task if dispatch succeeds."""
+    pending_context = None
+    if activation and turn is not None:
+        task_id = uuid.uuid4().hex[:20]
+        pending_context = {**activation, "meta": {"run_id": task_id}}
+        turn.activation_context = pending_context
+    try:
+        await ws.send_json(ws_msg)
+    except BaseException:
+        # The handler publishes a failure after a failed send. Do not turn that
+        # into a terminal event for a task that was never accepted.
+        if pending_context is not None and getattr(turn, "activation_context", None) is pending_context:
+            turn.activation_context = None
+        raise
+    if pending_context is not None:
+        core._track_event(
+            request,
+            "workspace_task_accepted",
+            **activation,
+            meta={"run_id": task_id},
+        )
+
+
 def _publish_turn_failure(core, turn, message: str) -> None:
     """Finish a started turn that could not be dispatched to its agent."""
     _publish_turn_event(
@@ -2503,16 +2527,8 @@ async def handle_chat_msg(request: web.Request) -> web.StreamResponse:
                 and bridge_info.get("bridge_connected")
                 and cdp_agent_id == bridge_info.get("bridge_agent_id")):
             activation = discovery.workspace_context(core, request, auth_info, bridge_info)
-            if activation:
-                # Authenticated clients may reuse their request IDs. Mint an
-                # independent task ID before dispatch (the agent may reply inline).
-                task_id = uuid.uuid4().hex[:20]
-                turn.activation_context = {**activation, "meta": {"run_id": task_id}}
         try:
-            await ws.send_json(ws_msg)
-            if activation:
-                core._track_event(request, "workspace_task_accepted", **activation,
-                                  meta={"run_id": task_id})
+            await _send_workspace_turn(core, request, turn, ws, ws_msg, activation)
         finally:
             if dispatch_lease is not None:
                 await finish_hosted_session_dispatch(core, session_id, dispatch_lease)
