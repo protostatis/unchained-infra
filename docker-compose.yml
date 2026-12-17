@@ -228,6 +228,8 @@ services:
       # Search discovery. Both optional: unset means /BingSiteAuth.xml 404s and
       # IndexNow stays disabled, which is the correct unverified state.
       - BING_SITE_AUTH_GUID=${BING_SITE_AUTH_GUID:-}
+      - UNCHAINED_LANDING_EXPERIMENT=${UNCHAINED_LANDING_EXPERIMENT:-0}
+      - UNCHAINED_SEARCH_HANDOFF=${UNCHAINED_SEARCH_HANDOFF:-0}
       - INDEXNOW_KEY=${INDEXNOW_KEY:-}
       - FACEBOOK_APP_ID=${FACEBOOK_APP_ID:-}
       - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET:-}

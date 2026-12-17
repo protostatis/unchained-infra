@@ -49,7 +49,8 @@ _ANALYTICS_CLIENT_SNIPPET = r"""<script data-uc-analytics-client>
   }
 
   var sessionId = getSessionId();
-  var pageViewId = 'pv-' + Date.now().toString(36) + '-' + randHex(8);
+  var discoveryPage = document.currentScript && document.currentScript.getAttribute('data-uc-view');
+  var pageViewId = discoveryPage || ('pv-' + Date.now().toString(36) + '-' + randHex(8));
   window.__ucAnalytics = {
     sessionId: sessionId,
     pageViewId: pageViewId,
@@ -171,6 +172,16 @@ _ANALYTICS_CLIENT_SNIPPET = r"""<script data-uc-analytics-client>
   function flushQueue(forceSingle){
     if(!queue.length) return;
     var batch = queue.splice(0, Math.min(queue.length, 25));
+    if(discoveryPage){
+      // Retry the identical batch once. Report counts are by page/run, not rows.
+      var send = function(){
+        return fetch('/web/analytics/events', {method:'POST', keepalive:true,
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify({events:batch})})
+          .then(function(r){ if(r.status >= 500) throw Error('analytics unavailable'); });
+      };
+      try { send().catch(send).catch(function(){}); } catch(_e) {}
+      return;
+    }
     var body = {events: batch};
     try{
       fetch('/web/analytics/events', {
@@ -334,11 +345,68 @@ _ANALYTICS_CLIENT_SNIPPET = r"""<script data-uc-analytics-client>
     }, true);
   }
 
+  function measureDiscovery(){
+    var seen = new Set();
+    function signal(name, runId){
+      var key = name + (runId || '');
+      if(seen.has(key)) return;
+      seen.add(key);
+      // Do not send prompts, referrer parameters, input values or DOM text.
+      queue.push({event:'discovery_' + name, route:ROUTE, session_id:sessionId,
+                  page_view_id:pageViewId, run_id:runId || ''});
+      scheduleFlush();
+    }
+    signal(navigator.webdriver ? 'automation' : 'loaded');
+    var primary = ROUTE === '/' ? '.hero .hero-actions .cta-btn' :
+      (document.getElementById('verify-answer') ? '#verify-answer' : '#sendbtn, #chat-hints .hint-item');
+    function interact(e){
+      if(!e.isTrusted || document.visibilityState !== 'visible') return;
+      signal('interaction');
+      if(e.type === 'click' && e.target.closest){
+        if(e.target.closest(primary)) signal('primary_click');
+        // Start keepalive synchronously before a link unloads this document.
+        if(e.target.closest('a[href]')) flushQueue(true);
+      }
+    }
+    ['pointerdown','keydown','click'].forEach(function(type){document.addEventListener(type, interact, true);});
+    // Time must be continuous in the foreground, not elapsed wall time across tabs.
+    function dwell(node, ratio, ms, name, runId){
+      var timer, observer, inView = !node;
+      function update(){
+        clearTimeout(timer);
+        if(!inView || document.visibilityState !== 'visible') return;
+        timer = setTimeout(function(){
+          if(observer) observer.disconnect();
+          document.removeEventListener('visibilitychange', update);
+          if(document.visibilityState === 'visible' && (!node || (node.isConnected && isVisible(node)))) signal(name, runId);
+        }, ms);
+      }
+      if(node){
+        if(!window.IntersectionObserver) return;
+        observer = new IntersectionObserver(function(entries){
+          var last = entries[entries.length-1];
+          inView = last.isIntersecting && last.intersectionRatio >= ratio;
+          update();
+        },{threshold:ratio});
+        observer.observe(node);
+      }
+      document.addEventListener('visibilitychange', update);
+      update();
+    }
+    dwell(null, 0, 3000, 'visible');
+    document.querySelectorAll(primary).forEach(function(el){dwell(el, .5, 1000, 'cta_seen');});
+    window.__ucAnalytics.demoReady = function(ok){ signal(ok ? 'ready' : 'unavailable'); };
+    window.__ucAnalytics.resultVisible = function(el, runId){
+      if(el && runId) dwell(el, .01, 1000, 'result_visible', runId);
+    };
+  }
+
   function init(){
     setTimeout(maybeTrackGate, 300);
     setTimeout(maybeTrackGate, 1200);
     startAnalyticsObservers();
     bindClicks();
+    if(discoveryPage) measureDiscovery();
     setInterval(watchWarnings, 1800);
     setTimeout(watchWarnings, 1400);
 
@@ -423,6 +491,18 @@ _FACEBOOK_LOGIN_SNIPPET_TEMPLATE = r"""<script data-uc-facebook-login>
     }
   }
 
+  function rememberOAuthTab(provider){
+    // Navigations bypass fetch. Keep the tab hint out of URLs, OAuth state
+    // and provider requests. The start endpoint consumes it immediately.
+    try {
+      var sid = window.__ucAnalytics && window.__ucAnalytics.sessionId;
+      if(/^s-[a-z0-9]{6,14}-[a-f0-9]{8}$/.test(sid)){
+        document.cookie = 'uc_start_tab=' + sid + '; Path=/auth/' + provider + '/start; Max-Age=30; SameSite=Lax' +
+                          (location.protocol === 'https:' ? '; Secure' : '');
+      }
+    } catch(_e) {}
+  }
+
   function insertFacebookButton(){
     if(!FB_APP_ID) return;
     var login = document.getElementById('login');
@@ -437,6 +517,7 @@ _FACEBOOK_LOGIN_SNIPPET_TEMPLATE = r"""<script data-uc-facebook-login>
       var source = inferSource();
       var next = currentNextPath();
       var url = '/auth/facebook/start?source=' + encodeURIComponent(source) + '&next=' + encodeURIComponent(next);
+      rememberOAuthTab('facebook');
       window.location.href = url;
     });
 
@@ -467,6 +548,7 @@ _FACEBOOK_LOGIN_SNIPPET_TEMPLATE = r"""<script data-uc-facebook-login>
       var source = inferSource();
       var next = currentNextPath();
       var url = '/auth/github/start?source=' + encodeURIComponent(source) + '&next=' + encodeURIComponent(next);
+      rememberOAuthTab('github');
       window.location.href = url;
     });
 
@@ -545,4 +627,9 @@ def inject_google_client_id(template_html: str, google_client_id: str) -> str:
         html = _inject_before_body(html, fb_snippet)
     if "data-uc-analytics-client" in html:
         return html
+    # The reconnect runtime snapshots window.fetch at evaluation time. Install
+    # the same-origin header wrapper before it captures the chat transport.
+    reconnect = '<script id="signed-chat-reconnect-runtime"'
+    if reconnect in html:
+        return html.replace(reconnect, _ANALYTICS_CLIENT_SNIPPET + "\n" + reconnect, 1)
     return _inject_before_body(html, _ANALYTICS_CLIENT_SNIPPET)

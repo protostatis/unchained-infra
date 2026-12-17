@@ -7113,6 +7113,9 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
 .flow-card{position:relative}
 .flow-card[data-tip]::after{content:attr(data-tip);position:absolute;left:1.4rem;bottom:-.55rem;transform:translateY(5px);background:var(--bg-elev);border:1px solid var(--border);border-left:2px solid var(--agent);border-radius:8px;padding:.5rem .75rem;font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--text-sec);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:6;box-shadow:0 14px 32px -14px rgba(0,0,0,.85);max-width:min(90vw,360px);white-space:normal}
 .flow-card[data-tip]:hover::after{opacity:1;transform:translateY(0)}
+@media(max-width:560px){
+  .scenario-card::after,.flow-card[data-tip]::after{width:max-content;max-width:calc(100% - 3rem);white-space:normal;overflow-wrap:anywhere}
+}
 .links a{position:relative}
 .links a:not(.signin)::after{content:'';position:absolute;left:0;right:0;bottom:-4px;height:1px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .22s}
 .links a:not(.signin):hover::after{transform:scaleX(1)}
@@ -7147,7 +7150,7 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
     <div class="console-steps" id="console-steps"></div>
     <span class="sr-only" id="console-live">Example browser task console: Unchained types a task, runs the browser steps, and prepares a result for your review.</span>
   </div>
-  <div class="hero-actions"><a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_first_look_hero">Watch a browser task &mdash; no install &rarr;</a><a href="https://searchagentsky.com/?ref=unchained-hero-public&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_public_search_hero">Search public sources &mdash; no install</a></div>
+  <div class="hero-actions">__LANDING_PRIMARY_ACTION__<a href="https://searchagentsky.com/?ref=unchained-hero-public&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_public_search_hero">Search public sources &mdash; no install</a></div>
   <p class="hero-fit">You set the outcome and boundaries. Unchained handles the browser steps. You review the result.</p>
   <a class="scroll-hint" href="#fit">Choose the right path</a>
 </section>
@@ -7203,6 +7206,16 @@ function normalizeLandingRoute(value){const fallback='/trial';if(!value)return f
 </script>
 </body>
 </html>"""
+
+# Only the primary action differs; keep the existing secondary paths in both arms.
+LANDING_WORKSPACE_FIRST_HTML = LANDING_V4_HTML.replace(
+    "__LANDING_PRIMARY_ACTION__",
+    '<a href="/trial?ref=unchained-hero-workspace&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_workspace_hero">Open local workspace &rarr;</a>',
+)
+LANDING_V4_HTML = LANDING_V4_HTML.replace(
+    "__LANDING_PRIMARY_ACTION__",
+    '<a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_first_look_hero">Watch a browser task &mdash; no install &rarr;</a>',
+)
 
 # V3 is preserved for rollback/testing via ?ui=v3. V2 is still served on ?ui=v2
 # (cookie persists 24h via handle_index). V1 preserved as LANDING_V1_HTML.
@@ -19863,6 +19876,21 @@ body{
   text-transform:uppercase;
 }
 .task-handoff strong{color:#fff}
+#answer-check{flex:none;color:var(--text);line-height:1.45}
+#answer-check h2{font-size:22px;line-height:1.15;letter-spacing:-.02em}
+#answer-check p{margin:8px 0;color:#c1cad5;font-size:14px}
+#answer-check a{color:#b9f1d8;text-underline-offset:3px}
+#answer-check + #chat-hints :is(.hint-title,.hint-badge){display:none!important}
+#verify-answer{padding:12px 18px;border-radius:10px;color:#15100e;background:#ff8964;
+  border:0;font:inherit;font-weight:650;cursor:pointer;margin-top:4px}
+#verify-answer:disabled{opacity:.6;cursor:default}
+#verify-answer:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-width:900px){
+  body.first-look-canvas:not(.first-look-chat-collapsed) #chat-pane:has(#answer-check){height:min(70dvh,530px);max-height:calc(100dvh - 84px)}
+  #chat-pane:has(#answer-check) #msginput{max-height:100px}
+  #answer-check h2{font-size:18px}
+  #answer-check p{font-size:13px}
+}
 @media(max-width:640px){.task-handoff{align-items:flex-start;flex-direction:column;gap:5px}}
 </style>
 </head>
@@ -19914,6 +19942,7 @@ body{
         <button id="chat-collapse-btn" class="chat-control-btn" type="button" aria-expanded="true" aria-controls="chat inputbar" onclick="toggleFirstLookChat()">Hide Chat</button>
       </div>
       <div id="chat">
+        __FIRST_LOOK_ANSWER_CHECK_HTML__
         <div id="chat-hints">
           <div class="hint-badge" id="quota-copy">__FIRST_LOOK_GUEST_REMAINING__ of __FIRST_LOOK_GUEST_LIMIT__ guest runs &middot; selected public sites</div>
           <div class="hint-title">Run the shared browser over a live canvas.</div>
@@ -20210,6 +20239,8 @@ function updateSendAvailability() {
   const quotaExhausted = remainingGuestRuns <= 0;
   const hardUnavailable = sending || !agentId || !sharedBrowserReady;
   send.disabled = hardUnavailable;
+  const verify = document.getElementById('verify-answer');
+  if (verify) verify.disabled = hardUnavailable || quotaExhausted;
   send.setAttribute('aria-disabled', (hardUnavailable || quotaExhausted) ? 'true' : 'false');
   if (quotaExhausted) {
     send.title = 'Guest runs used up. Start a free trial.';
@@ -20854,6 +20885,7 @@ async function refreshSharedBrowserStatus() {
     }
     sharedBrowserConfigured = !!data.bridge_configured;
     sharedBrowserReady = !!data.connected;
+    window.__ucAnalytics?.demoReady?.(sharedBrowserReady);
     if (data.connected) {
       setStatusCopy('shared-browser-status', 'Shared browser ready for guest runs.', 'ok');
       if (!sending && !previewHasFrame && previewState === 'idle') {
@@ -20871,6 +20903,7 @@ async function refreshSharedBrowserStatus() {
     }
   } catch (_err) {
     sharedBrowserReady = false;
+    window.__ucAnalytics?.demoReady?.(false);
     setStatusCopy('shared-browser-status', 'Checking shared browser status again...', 'warn');
     if (!sending) setPreviewNote('Checking shared browser status again...', 'warn');
   }
@@ -20895,8 +20928,14 @@ async function loadHistory() {
       if (msg.role === 'user') {
         addLine('user', 'You', String(msg.content || ''));
       } else if (msg.role === 'assistant') {
-        addLine('assistant', 'Assistant', String(msg.content || ''));
+        const row = addLine('assistant', 'Assistant', '');
+        renderMarkdown(row.querySelector('.text'), String(msg.content || ''));
       }
+    }
+    const check = document.getElementById('answer-check');
+    if (check) {
+      document.getElementById('chat').appendChild(check);
+      check.scrollIntoView({block:'nearest', behavior:'instant'});
     }
   } catch (_err) {}
 }
@@ -20986,6 +21025,7 @@ async function doSend() {
   autoGrow(document.getElementById('msginput'));
   document.getElementById('sendbtn').style.display = 'none';
   document.getElementById('cancelbtn').style.display = 'inline-flex';
+  document.getElementById('answer-check')?.remove();
   hideHints();
   addLine('user', 'You', message);
   setStatusCopy('challenge-status', 'No challenge signal yet.', 'subtle');
@@ -21033,6 +21073,8 @@ async function doSend() {
     }
 
     accepted = true;
+    const publicRunId = resp.headers.get('X-Unchained-Demo-Run');
+    let terminalFailure = false;
     remainingGuestRuns = Math.max(0, remainingGuestRuns - 1);
     updateQuotaCopy();
     setPreviewNote('Shared browser run started. Preview frames will appear here when available.', '');
@@ -21097,9 +21139,11 @@ async function doSend() {
             appendAssistantText(evt.data || '');
             appendSignal(String(evt.data || ''));
           } else if (evt.type === 'cancelled') {
+            terminalFailure = true;
             addLine('system', 'Cancelled', 'Run cancelled.');
             closePreviewSocket();
           } else if (evt.type === 'error') {
+            terminalFailure = true;
             if (currentToolEl) {
               finishStep(currentToolEl, String(evt.data || 'Error'), true);
               currentToolEl = null;
@@ -21108,6 +21152,10 @@ async function doSend() {
             appendSignal(String(evt.data || ''));
             closePreviewSocket();
           } else if (evt.type === 'done') {
+            if (terminalFailure) continue;
+            if (assistantText.trim() && currentAssistantEl) {
+              window.__ucAnalytics?.resultVisible?.(currentAssistantEl, publicRunId);
+            }
             if (previewHasFrame) {
               document.getElementById('preview-mode').textContent = 'run complete';
               setPreviewNote('Run complete. Keeping the final browser frame.', 'ok');
@@ -21197,10 +21245,11 @@ document.querySelectorAll('.hint-item').forEach(function (item) {
 });
 
 applyFirstLookAttribution(document);
+document.getElementById('verify-answer')?.addEventListener('click', doSend);
 updateQuotaCopy();
 updateSendAvailability();
 autoGrow(document.getElementById('msginput'));
-refreshSharedBrowserStatus().then(loadHistory);
+document.addEventListener('DOMContentLoaded', () => refreshSharedBrowserStatus().then(loadHistory), {once:true});
 requestPreflight();
 setInterval(refreshSharedBrowserStatus, 10000);
 </script>
@@ -28706,15 +28755,15 @@ MCP_PAGE_HTML = r"""<!DOCTYPE html>
       font-family:inherit;
     }
     .tab-btn.active{border-color:#e94560;background:#23141a;color:#fff}
-    .code-wrap{position:relative;margin-bottom:8px}
+    .code-wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;
+      gap:6px;margin-bottom:8px;border-radius:10px;background:#111118;border:1px solid #2b2b36}
     .code-block{
-      overflow-x:auto;padding:14px 16px;border-radius:10px;
-      background:#111118;border:1px solid #2b2b36;
+      overflow-x:auto;padding:14px 0 14px 14px;
       font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
       font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-all;
     }
     .copy-btn{
-      position:absolute;top:8px;right:8px;padding:5px 10px;
+      margin:8px 8px 0 0;padding:5px 10px;
       border:1px solid #3a3a44;border-radius:8px;background:#1a1a26;
       color:#aeb0c0;cursor:pointer;font-size:12px;font-family:inherit;
     }
@@ -28909,10 +28958,12 @@ Header:   Authorization: Bearer YOUR_UNCHAINED_API_KEY</pre>
         <h2>Verify</h2>
         <div class="step-body">
           <p style="color:#a6a6b5;font-size:13px;margin-bottom:10px">
-            Ask your MCP client to run a quick DDM extraction (agent_id is auto-detected from your API key):
+            Ask your MCP client to open Example Domain, then read the page text in the same tab.
+            The result should include “Example Domain”.
           </p>
           <div class="code-wrap">
-            <pre class="code-block" id="snippet-verify">ddm url=https://example.com</pre>
+            <pre class="code-block" id="snippet-verify">cdp_navigate(url="https://example.com/")
+ddm(flags="--text")</pre>
             <button class="copy-btn" onclick="copyCode('snippet-verify',this)">Copy</button>
           </div>
           <p style="color:#a6a6b5;font-size:13px;margin-top:10px">

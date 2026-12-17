@@ -22,6 +22,7 @@ from chat_event_transport import (
     overlay_event,
 )
 
+from web_app import discovery
 from web_app.core import get_core as _core
 from web_app.handlers.chat_flow import _hosted_repo
 from web_state import (
@@ -374,7 +375,21 @@ def _publish_turn_event(core, turn, event: dict) -> dict | None:
         return None
     _broadcast_overlay(turn.session_id, published)
     event_type = published.get("type", "")
+    context = getattr(turn, "activation_context", None)
+    if context:
+        # Keep evidence only, never the tool payload or model output. A plain
+        # chat reply or an empty `done` isn't evidence of a completed task.
+        if event_type == "tool_result":
+            context["meta"]["tool_result"] = True
+        elif event_type == "text" and str(published.get("data") or "").strip():
+            context["meta"]["has_output"] = True
     if event_type in {"done", "error", "cancelled"}:
+        # Journal ownership outlives the SSE subscriber. Consume the context
+        # once so a compatibility `done` after an error cannot count as success.
+        if context:
+            turn.activation_context = None
+            context["meta"]["outcome"] = turn.status
+            core._track_event(None, "workspace_task_terminal", **context)
         # Agent-terminal event — finish the billing run (once).
         # Browser disconnect alone does NOT reach this path.
         credit_status = "completed" if event_type == "done" else "cancelled"
@@ -401,6 +416,30 @@ def _publish_turn_event(core, turn, event: dict) -> dict | None:
         )
     _revoke_turn_grant(core, turn)
     return published
+
+
+async def _send_workspace_turn(core, request, turn, ws, ws_msg, activation) -> None:
+    """Send first; only count an accepted task if dispatch succeeds."""
+    pending_context = None
+    if activation and turn is not None:
+        task_id = uuid.uuid4().hex[:20]
+        pending_context = {**activation, "meta": {"run_id": task_id}}
+        turn.activation_context = pending_context
+    try:
+        await ws.send_json(ws_msg)
+    except BaseException:
+        # The handler publishes a failure after a failed send. Do not turn that
+        # into a terminal event for a task that was never accepted.
+        if pending_context is not None and getattr(turn, "activation_context", None) is pending_context:
+            turn.activation_context = None
+        raise
+    if pending_context is not None:
+        core._track_event(
+            request,
+            "workspace_task_accepted",
+            **activation,
+            meta={"run_id": task_id},
+        )
 
 
 def _publish_turn_failure(core, turn, message: str) -> None:
@@ -2483,8 +2522,13 @@ async def handle_chat_msg(request: web.Request) -> web.StreamResponse:
                     ),
                     "session_transitioning",
                 )
+        activation = None
+        if (turn and not guest_mode and not use_headless and not scheduler_armed
+                and bridge_info.get("bridge_connected")
+                and cdp_agent_id == bridge_info.get("bridge_agent_id")):
+            activation = discovery.workspace_context(core, request, auth_info, bridge_info)
         try:
-            await ws.send_json(ws_msg)
+            await _send_workspace_turn(core, request, turn, ws, ws_msg, activation)
         finally:
             if dispatch_lease is not None:
                 await finish_hosted_session_dispatch(core, session_id, dispatch_lease)
@@ -2562,6 +2606,7 @@ async def handle_chat_msg(request: web.Request) -> web.StreamResponse:
         stream_kwargs = {}
         if guest_mode:
             def prepare_guest_response(response):
+                response.headers["X-Unchained-Demo-Run"] = first_look_run_id
                 core._attach_first_look_guest_cookies(
                     response,
                     request,
@@ -2600,6 +2645,7 @@ async def handle_chat_msg(request: web.Request) -> web.StreamResponse:
         },
     )
     if guest_mode:
+        resp.headers["X-Unchained-Demo-Run"] = first_look_run_id
         core._attach_first_look_guest_cookies(
             resp,
             request,

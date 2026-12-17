@@ -171,6 +171,9 @@ class AnalyticsStore:
     """SQLite-backed event storage + funnel summaries."""
 
     _EVENT_COLUMNS: dict[str, str] = {
+        # No default or backfill. Older writers accepted client-selected event
+        # names and IDs, even ones that look like today's discovery protocol.
+        "ingest_version": "INTEGER",
         "event_id": "TEXT",
         "session_id": "TEXT",
         "page_view_id": "TEXT",
@@ -217,7 +220,6 @@ class AnalyticsStore:
                 "install_signin_click",
                 "install_token_issued",
                 "installer_download_start",
-                "desktop_download_start",
                 "install_bootstrap_success",
             ],
         },
@@ -324,6 +326,9 @@ class AnalyticsStore:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_route_effective_ts ON analytics_events(route_effective, ts)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_session_ts ON analytics_events(session_id, ts)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_page_view_ts ON analytics_events(page_view_id, ts)")
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_discovery_v1_signal "
+                         "ON analytics_events(event_id) WHERE ingest_version = 1 "
+                         "AND event GLOB 'discovery_*'")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_analytics_sessions_visitor_last ON analytics_sessions(visitor_id, last_ts)")
 
     def _visitor_id(self, request, user_id: str) -> str:
@@ -518,11 +523,12 @@ class AnalyticsStore:
         if self._dedupe_hit(dedupe_key, ts, float(dedupe_ttl_s or 0.0)):
             return False
         with self._conn_ctx() as conn:
-            conn.execute(
+            inserted = conn.execute(
                 "INSERT INTO analytics_events (ts, event, event_id, session_id, page_view_id, visitor_id, user_id, user_type, route, "
                 "route_intended, route_effective, referrer_path, referrer_host, user_agent_hash, user_agent_class, is_bot, "
-                "source, gate_type, cta_id, error_code, status_code, latency_ms, meta_json) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "source, gate_type, cta_id, error_code, status_code, latency_ms, meta_json, ingest_version) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) "
+                "ON CONFLICT DO NOTHING",
                 (
                     ts,
                     name,
@@ -549,6 +555,8 @@ class AnalyticsStore:
                     meta_json,
                 ),
             )
+            if not inserted.rowcount:
+                return False
             self._upsert_session(
                 conn,
                 session_id=session_text,
@@ -716,8 +724,6 @@ class AnalyticsStore:
                 return "install_token_issued"
             if event in {"installer_download_start", "agent_zip_download_start"}:
                 return "installer_download_start"
-            if event == "desktop_download_start":
-                return "desktop_download_start"
             if event == "install_bootstrap_success":
                 return "install_bootstrap_success"
             return ""

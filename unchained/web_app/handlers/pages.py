@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 from html import escape
 from urllib.parse import quote, urlencode
@@ -12,6 +13,7 @@ from urllib.parse import quote, urlencode
 from aiohttp import web
 
 
+from web_app import discovery
 from web_app.core import get_core as _core
 from web_app.research_desk_page import build_research_desk_html as _build_research_desk_html
 from web_app.templates import (
@@ -449,6 +451,7 @@ def _build_first_look_preview_html(
     task: str = "",
     ref: str = "",
     from_result: str = "",
+    contextual: bool = False,
 ) -> str:
     safe_result_id = _sanitize_first_look_result_id(from_result)
     task_key = task if task in _FIRST_LOOK_TASK_HANDOFFS else ""
@@ -478,7 +481,21 @@ def _build_first_look_preview_html(
             'then press Run to start a live shared-browser run.</span></div>'
         )
 
-    html = FIRST_LOOK_PREVIEW_HTML
+    check_html = ""
+    if contextual and task_key == "search-result":
+        handoff_html = ""
+        check_html = (
+            '<section id="answer-check" aria-labelledby="check-title">'
+            '<h2 id="check-title">What changed since this answer?</h2>'
+            '<p>Check three claims from '
+            f'<a href="https://searchagentsky.com/r/{safe_result_id}" target="_blank" '
+            'rel="noopener noreferrer">your SearchAgentSky answer</a> against current sources.</p>'
+            '<p id="check-cost"><strong>Prefilled, not run.</strong> Edit below. '
+            'One guest run if accepted.</p>'
+            '<button type="button" id="verify-answer" data-analytics-cta="first_look_verify_answer" '
+            'aria-describedby="check-cost shared-browser-status" disabled>Run this check</button></section>'
+        )
+    html = FIRST_LOOK_PREVIEW_HTML.replace("__FIRST_LOOK_ANSWER_CHECK_HTML__", check_html)
     html = html.replace("__FIRST_LOOK_GUEST_LIMIT__", str(max(1, int(prompt_limit))))
     html = html.replace("__FIRST_LOOK_GUEST_REMAINING__", str(max(0, int(remaining))))
     html = html.replace("__FIRST_LOOK_TASK_HANDOFF_HTML__", handoff_html)
@@ -1049,7 +1066,11 @@ async def handle_first_look_page(request: web.Request) -> web.Response:
         meta["task"] = task
     if from_result:
         meta["from_result"] = from_result
-    core._track_page_view(request, meta=meta or None)
+    contextual = task == 'search-result' and os.environ.get('UNCHAINED_SEARCH_HANDOFF') == '1'
+    if contextual:
+        meta['handoff'] = 'verify_v1'
+    page_id = discovery.new_page_id()
+    core._track_page_view(request, meta=meta or None, page_view_id=page_id)
     _, guest_id, quota_count = core._first_look_guest_auth(request)
     html = core.inject_google_client_id(
         _build_first_look_preview_html(
@@ -1058,10 +1079,12 @@ async def handle_first_look_page(request: web.Request) -> web.Response:
             task=task,
             ref=ref,
             from_result=from_result,
+            contextual=contextual,
         ),
         core.GOOGLE_CLIENT_ID,
     )
-    resp = web.Response(text=html, content_type="text/html")
+    resp = web.Response(text=discovery.bind_page(html, page_id), content_type="text/html",
+                        headers={"Cache-Control": "private, no-store"})
     core._attach_first_look_guest_cookies(resp, request, guest_id, quota_count=quota_count)
     return resp
 

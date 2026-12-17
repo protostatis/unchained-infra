@@ -17,6 +17,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import secrets
 import smtplib
 import subprocess
 import tempfile
@@ -31,6 +32,7 @@ import jwt
 from aiohttp import web
 
 from analytics import AnalyticsStore, _safe_event_name
+from web_app import discovery
 from auth import Auth
 import credit
 from conversation_transcript import (
@@ -73,6 +75,7 @@ from web_app.templates import (
     LANDING_V2_HTML,
     LANDING_V3_HTML,
     LANDING_V4_HTML,
+    LANDING_WORKSPACE_FIRST_HTML,
     MCP_PAGE_HTML,
     PUBLIC_404_HTML,
     SCHEDULER_HTML,
@@ -347,6 +350,7 @@ _ANALYTICS_PAGE_VIEW_ROUTES = {
     "/chrome-tax",
     "/mcp-guide",
     "/mcp",
+    "/mcp/setup",
     "/privacy",
     "/privacy-policy",
     "/data-deletion",
@@ -398,7 +402,7 @@ _ANALYTICS_ACQUISITION_TASKS = frozenset(
 )
 _ANALYTICS_LANDING_VARIANT_META_KEY = "landing_variant"
 _ANALYTICS_LANDING_VARIANTS = frozenset(
-    {"landing_value_prop_v1", "landing_legacy_v2", "landing_legacy_v3"}
+    {"landing_value_prop_v1", "landing_legacy_v2", "landing_legacy_v3", *discovery.ARMS}
 )
 _analytics_last_cleanup_ts = 0.0
 
@@ -521,6 +525,7 @@ def _track_page_view(
     meta: dict | None = None,
     *,
     landing_variant: str = "",
+    page_view_id: str = "",
 ):
     if str(getattr(request, "method", "GET") or "GET").upper() != "GET":
         return False
@@ -535,6 +540,11 @@ def _track_page_view(
     elif route in _ANALYTICS_LINK_GATE_ROUTES:
         gate_type = "link_signin"
     event_meta = dict(meta or {})
+    if page_view_id:
+        if str((auth_info or {}).get('email') or '').lower() in ADMIN_EMAILS:
+            event_meta['traffic'] = 'internal'
+        elif request.query.get('uc_traffic') in ('synthetic', 'internal'):
+            event_meta['traffic'] = request.query['uc_traffic']
     # The landing marker is server-owned. Never let generic event metadata or
     # request query fields manufacture an arbitrary experiment dimension.
     event_meta.pop(_ANALYTICS_LANDING_VARIANT_META_KEY, None)
@@ -545,6 +555,7 @@ def _track_page_view(
     return _track_event(
         request,
         "page_view",
+        page_view_id=page_view_id,
         route=route,
         route_intended=route,
         route_effective=route,
@@ -584,6 +595,12 @@ def _track_redirect(
 _analytics_ingest_buckets: dict[str, list[float]] = {}  # ip -> timestamps
 _ANALYTICS_SERVER_ONLY_EVENTS = frozenset(
     {
+        "page_view",
+        "signup_created",
+        "workspace_bridge_online",
+        "workspace_bridge_offline",
+        "workspace_task_accepted",
+        "workspace_task_terminal",
         "first_look_run_accepted",
         "first_look_run_rejected",
         "first_look_run_terminal",
@@ -622,6 +639,8 @@ def _coerce_analytics_event_payload(raw: dict, request: web.Request) -> tuple[di
         return None, "event required"
     if _safe_event_name(event) in _ANALYTICS_SERVER_ONLY_EVENTS:
         return None, "event reserved for server use"
+    if _safe_event_name(event).startswith('discovery_'):
+        return discovery.client_signal(raw)
     meta = raw.get("meta")
     if not isinstance(meta, dict):
         meta = {}
@@ -1966,12 +1985,24 @@ async def handle_index(request: web.Request) -> web.Response:
     else:
         template = LANDING_HTML
         landing_variant = "landing_value_prop_v1"
-    _track_page_view(request, landing_variant=landing_variant)
+    # Short-lived, per-response correlation. Neither query strings nor client
+    # analytics headers can assign a visitor to an experiment arm.
+    page_id = discovery.new_page_id()
+    if not variant and os.environ.get('UNCHAINED_LANDING_EXPERIMENT') == '1':
+        arm = request.cookies.get('uc_entry_v1')
+        landing_variant = arm if arm in discovery.ARMS else secrets.choice(discovery.ARMS)
+        if landing_variant == 'workspace_first_v1':
+            template = LANDING_WORKSPACE_FIRST_HTML
+    _track_page_view(request, landing_variant=landing_variant, page_view_id=page_id)
     html = inject_google_client_id(
         template.replace("__CONTACT_EMAIL__", CONTACT_EMAIL),
         GOOGLE_CLIENT_ID,
     )
-    response = web.Response(text=html, content_type="text/html")
+    response = web.Response(text=discovery.bind_page(html, page_id), content_type="text/html",
+                            headers={"Cache-Control": "private, no-store"})
+    if landing_variant in discovery.ARMS:
+        response.set_cookie('uc_entry_v1', landing_variant, httponly=True, samesite='Lax',
+                            secure=_cookie_secure(request), path='/')
     if request.query.get("ui") in {"v2", "v3"}:
         # Persist the choice for ~1 day so deep-links inside the site keep the
         # same variant when the visitor returns to "/".

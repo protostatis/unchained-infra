@@ -71,6 +71,7 @@ class TestWebRouteContracts(unittest.TestCase):
             ("GET", "/web/unbrowser/stream"),
             ("GET", "/tab"),
             ("GET", "/mcp-guide"),
+            ("GET", "/mcp/setup"),
             ("GET", "/test"),
             ("GET", "/privacy"),
             ("GET", "/privacy-policy"),
@@ -702,6 +703,10 @@ class TestWebTemplateContracts(unittest.TestCase):
         self.assertIn('<a href="/unbrowser">unbrowser</a>', web.LANDING_HTML)
         self.assertIn('<a href="/chrome-tax">Why lighter?</a>', web.LANDING_HTML)
 
+    def test_mcp_setup_verifies_with_two_tool_calls(self):
+        self.assertIn('cdp_navigate(url="https://example.com/")\nddm(flags="--text")', web.MCP_PAGE_HTML)
+        self.assertNotIn("ddm url=", web.MCP_PAGE_HTML)
+
     def test_mcp_guide_has_search_and_social_metadata(self):
         html = web._build_mcp_guide_html()
         self.assertIn(
@@ -895,14 +900,17 @@ class TestWebTemplateContracts(unittest.TestCase):
             )
             with patch.object(web, "_track_page_view") as track_page_view:
                 response = await web.handle_index(request)
+            page_id = track_page_view.call_args.kwargs['page_view_id']
+            self.assertRegex(page_id, r'^dp-[0-9a-f]{24}$')
             track_page_view.assert_called_once_with(
-                request, landing_variant=expected_marker
+                request, landing_variant=expected_marker, page_view_id=page_id
             )
             expected_html = web.inject_google_client_id(
                 expected_template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL),
                 web.GOOGLE_CLIENT_ID,
             )
-            self.assertEqual(response.text, expected_html)
+            self.assertIn(f'data-uc-view="{page_id}"', response.text)
+            self.assertEqual(response.text.replace(f' data-uc-view="{page_id}"', ''), expected_html)
             return response
 
         response = asyncio.run(

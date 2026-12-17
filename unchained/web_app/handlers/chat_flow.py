@@ -34,6 +34,7 @@ from hosted_conversations import (
     ArchiveRestoreConflictError,
     HostedConversationRepo,
 )
+from web_app import discovery
 from web_app.core import get_core as _core
 from web_state import (
     begin_hosted_session_transition,
@@ -2880,6 +2881,10 @@ async def handle_chat_status(request: web.Request) -> web.Response:
     connected = chat_connected
     chat_only = request.query.get("chat_only") == "1"
     bridge_connected = bool(bridge_info.get("bridge_connected"))
+    context = discovery.workspace_context(core, request, auth_info, bridge_info)
+    if context:
+        event = "workspace_bridge_online" if bridge_connected else "workspace_bridge_offline"
+        core._track_event(request, event, **context, dedupe_ttl_s=300)
     if not connected and agent_id and not chat_only:
         connected = bridge_connected
 

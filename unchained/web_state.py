@@ -393,6 +393,7 @@ class ChatTurnState:
     )
     subscribers: set[asyncio.Event] = field(default_factory=set, repr=False)
     stream_finished: bool = False
+    activation_context: dict | None = field(default=None, repr=False)
 
     @property
     def first_seq(self) -> int:
