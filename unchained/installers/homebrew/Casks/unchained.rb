@@ -1,6 +1,6 @@
 cask "unchained" do
-  version "0.5.2"
-  sha256 "47694b908272537a3755a13b3a79b0c8344d9e2cebc1bfadaebd697dbd0e85cb"
+  version "0.5.6"
+  sha256 "db741922529d708c4135c7c4b8ae39238beadb17ce11058a27ff744337716abc"
 
   # Public download; the account gate is in the app's Connect step, not here.
   url "https://unchainedsky.com/web/download-desktop",
