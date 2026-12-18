@@ -312,7 +312,7 @@ class TestChatEventTransport(unittest.TestCase):
             with self.subTest(cls=cls.__name__):
                 source = inspect.getsource(cls.run)
                 self.assertIn('{"type": "cancelled", "req_id": req_id}', source)
-                self.assertIn(f"self.{send_method}", inspect.getsource(cls._emit_intervention_event))
+                self.assertFalse(hasattr(cls, "_emit_intervention_event"))
         self.assertIn(
             "await self._send(",
             inspect.getsource(chat_agent_openrouter.TrialAgent._emit_live_preview),
