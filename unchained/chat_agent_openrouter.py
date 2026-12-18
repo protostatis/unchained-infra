@@ -84,35 +84,13 @@ from scheduler_agent import (
     build_system_prompt as _build_scheduler_system_prompt,
     execute_scheduler_tool,
 )
-from nudge import (
-    NudgeState,
-    _is_base64_png_blob,
-    _extract_domain,
-    _hash_sig,
-    _normalize_for_progress,
-    _tool_progress_sig,
-    intervention_runtime_available,
-    should_emit_intervention,
-    _severity_rank,
-    _INTERVENTION_IMPORT_ERROR,
-    STALL_SCORE_THRESHOLD,
-    STALL_FORCE_FINAL_STRIKES,
-    STALL_NAV_GRACE_TURNS,
-    LOOP_SHORT_CIRCUIT_REPEAT_THRESHOLD,
-    STALL_VARIETY_WINDOW,
-    STALL_FIND_WINDOW,
-    STALL_FIND_DISTINCT_MAX,
-    INTERVENTION_ENABLED,
-    INTERVENTION_MIN_SEVERITY,
-    INTERVENTION_MIN_TOOL_STEPS,
-    INTERVENTION_COOLDOWN_TURNS,
-    INTERVENTION_MAX_EVENTS,
-    INTERVENTION_NUDGE_STALL_DECAY,
-    INTERVENTION_NUDGE_RESET_PROGRESS,
-    INTERVENTION_SCREENSHOT_ON_NUDGE,
-    INTERVENTION_SCREENSHOT_TIMEOUT,
-)
-from reflex import ReflexState, REFLEX_ENABLED
+
+
+def _is_base64_png_blob(value: str) -> bool:
+    """Heuristic check for screenshot payloads (base64-encoded PNG or JPEG)."""
+    if not isinstance(value, str) or len(value) < 64:
+        return False
+    return value.startswith("iVBOR") or value.startswith("/9j/")
 
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -251,7 +229,6 @@ AUTO_LIVE_PREVIEW = os.environ.get("AUTO_LIVE_PREVIEW", "1").strip().lower() not
     "off",
 }
 _task_req_id: ContextVar[str] = ContextVar("chat_agent_openrouter_task_req_id", default="")
-# Nudge constants are imported from nudge.py
 
 # Local CLI defaults
 LOCAL_SESSION_ID = "local-openrouter"
@@ -312,22 +289,6 @@ def _hosted_user_error(exc: httpx.HTTPStatusError, model: str) -> str:
     """Format a hosted-provider error using the provider selected by *model*."""
     provider_name = "DeepSeek" if _is_deepseek_model(model) else "OpenRouter"
     return _provider_user_error(exc, model, provider_name)
-
-
-def _append_tool_followup_guidance(
-    messages: list[dict], model: str, prompt: str
-) -> bool:
-    """Append internal guidance only when it cannot break a tool-call block.
-
-    DeepSeek requires every assistant ``tool_calls`` message to be followed
-    directly by its ``tool`` responses. Its direct API rejects injected
-    ``system`` messages in that sequence, so retain the browser result but
-    skip optional reflex/intervention guidance for that provider.
-    """
-    if _is_deepseek_model(model):
-        return False
-    messages.append({"role": "system", "content": prompt})
-    return True
 
 
 # ---------------------------------------------------------------------------
@@ -1779,91 +1740,6 @@ class TrialAgent:
             "I can continue and provide a clean summary if you want me to proceed."
         )
 
-    async def _emit_intervention_event(
-        self,
-        session_id: str,
-        agent_id: str,
-        severity: str,
-        prompt: str,
-        messages: list | None = None,
-        tab_id: str | None = None,
-        model: str = "",
-    ):
-        """Emit intervention event and optional screenshot context for nudge severity."""
-        await self._send(
-            session_id,
-            {
-                "type": "tool_start",
-                "name": "intervention",
-                "input": severity,
-            },
-        )
-        await self._send(
-            session_id,
-            {
-                "type": "tool_result",
-                "name": "intervention",
-                "data": (prompt or "")[:1500],
-                "is_screenshot": False,
-            },
-        )
-
-        if severity != "nudge" or not INTERVENTION_SCREENSHOT_ON_NUDGE:
-            return
-
-        await self._send(
-            session_id,
-            {
-                "type": "tool_start",
-                "name": "intervention_screenshot",
-                "input": "current page",
-            },
-        )
-        try:
-            screenshot = await asyncio.wait_for(
-                self._execute_tool(agent_id, "screenshot", {}, tab_id=tab_id),
-                timeout=INTERVENTION_SCREENSHOT_TIMEOUT,
-            )
-        except asyncio.TimeoutError:
-            screenshot = (
-                "Intervention screenshot timed out after "
-                f"{INTERVENTION_SCREENSHOT_TIMEOUT}s."
-            )
-        except Exception as e:
-            screenshot = f"Intervention screenshot failed: {e}"
-
-        if not isinstance(screenshot, str):
-            screenshot = str(screenshot)
-        is_screenshot = _is_base64_png_blob(screenshot)
-        await self._send(
-            session_id,
-            {
-                "type": "tool_result",
-                "name": "intervention_screenshot",
-                "data": screenshot if is_screenshot else screenshot[:3000],
-                "is_screenshot": is_screenshot,
-                "visible": False,
-            },
-        )
-
-        if is_screenshot:
-            print(f"[{session_id}] Intervention screenshot captured")
-            # A DeepSeek tool-call block may contain only the assistant call
-            # followed by its tool responses. Do not inject the optional
-            # screenshot system note into that strict protocol sequence.
-            if messages is not None and not _is_deepseek_model(model):
-                messages.append(
-                    {
-                        "role": "system",
-                        "content": (
-                            "Intervention context: a fresh screenshot was captured. "
-                            "Re-orient on the current page state before choosing the next action."
-                        ),
-                    }
-                )
-        else:
-            print(f"[{session_id}] Intervention screenshot unavailable: {_truncate(screenshot, 120)}")
-
     async def _emit_live_preview(
         self,
         session_id: str,
@@ -1928,17 +1804,6 @@ class TrialAgent:
         if resp.get("type") != "auth_ok":
             raise RuntimeError(f"Auth failed: {resp}")
         print(f"Authenticated. Model: {self.model}. Waiting for messages...")
-        if intervention_runtime_available():
-            print(
-                "Intervention runtime: enabled "
-                f"(min_severity={INTERVENTION_MIN_SEVERITY}, "
-                f"min_steps={INTERVENTION_MIN_TOOL_STEPS}, "
-                f"cooldown={INTERVENTION_COOLDOWN_TURNS}, "
-                f"max_events={INTERVENTION_MAX_EVENTS})"
-            )
-        else:
-            reason = _INTERVENTION_IMPORT_ERROR or "disabled by configuration"
-            print(f"Intervention runtime: disabled ({reason})")
 
     async def run(self):
         # Periodic DeepSeek account-balance snapshot for cost reconciliation.
@@ -2366,10 +2231,6 @@ class TrialAgent:
                 f"emergency_trimmed={context_stats['emergency_trimmed']}"
             )
 
-        ns = NudgeState()
-        reflex = ReflexState()
-        reflex.set_user_goal(user_text)
-
         js_eval_cache: dict[tuple[str, str], dict] = {}
         checkpoint_identities: dict[str, BrowserCheckpointIdentity] = {}
         checkpoint_state = BrowserCheckpointState()
@@ -2498,31 +2359,7 @@ class TrialAgent:
                     await self._send(session_id, {"type": "text", "data": text})
                     await self._send(session_id, {"type": "done"})
 
-                turn_cap = MAX_TURNS  # start at 50
-
-                for turn in range(MAX_ABSOLUTE_TURNS):
-                    if ns.hard_stop_guard:
-                        await _force_final_response(
-                            "Hard-stop guard active — forcing final response",
-                            _TERMINAL_FALLBACK,
-                        )
-                        return
-
-                    # --- Dynamic extension check ---
-                    if turn >= turn_cap:
-                        if ns.should_extend_turns():
-                            turn_cap = min(turn + EXTENSION_BLOCK, MAX_ABSOLUTE_TURNS)
-                            # Replenish intervention budget for the new window
-                            ns.intervention_events = max(0, ns.intervention_events - 1)
-                            print(f"[{session_id}] Dynamic extension: cap now {turn_cap} (turn {turn})")
-                        else:
-                            print(f"[{session_id}] Extension denied at turn {turn} — forcing final")
-                            await _force_final_response(
-                                f"Dynamic cap: extension denied at turn {turn}",
-                                _TERMINAL_FALLBACK,
-                            )
-                            return
-
+                for turn in range(MAX_TURNS):
                     # Periodic context compaction (every 5 turns)
                     if turn > 0 and turn % 5 == 0:
                         messages, cstats = compact_messages(messages, fmt="openai")
@@ -2623,47 +2460,6 @@ class TrialAgent:
 
                     messages.append(message)
 
-                    # Loop detection via NudgeState
-                    loop_detected = False
-                    if tool_calls:
-                        sig = json.dumps([
-                            {"name": tc.get("function", {}).get("name"),
-                             "args": tc.get("function", {}).get("arguments")}
-                            for tc in tool_calls
-                        ], sort_keys=True)
-                        loop_detected, nudge_text, feedback = ns.check_loop(sig)
-
-                        if loop_detected:
-                            if feedback and getattr(feedback, "should_intervene", False):
-                                print(
-                                    f"[{session_id}] Intervention {feedback.severity} "
-                                    f"(reasons={','.join(feedback.reason_codes[:3])}) [loop-short-circuit]"
-                                )
-                                await self._emit_intervention_event(
-                                    session_id=session_id,
-                                    agent_id=agent_id,
-                                    severity=getattr(feedback, "severity", "hard_stop"),
-                                    prompt=nudge_text,
-                                    messages=messages,
-                                    tab_id=session_tab_id,
-                                    model=model,
-                                )
-                            for tc in tool_calls:
-                                messages.append({
-                                    "role": "tool",
-                                    "tool_call_id": tc.get("id", "loop"),
-                                    "content": nudge_text,
-                                })
-                            await _force_final_response(
-                                "Loop detected — forcing final response",
-                                "I got stuck in a loop and couldn't complete the task. "
-                                "Please try rephrasing your request.",
-                            )
-                            return
-
-                    if loop_detected:
-                        continue
-
                     # No tool calls → final answer
                     if not tool_calls:
                         text = message.get("content") or ""
@@ -2693,13 +2489,6 @@ class TrialAgent:
 
                     # Execute each tool call
                     tool_results = []
-                    reflex_hints: list[str] = []
-                    turn_step_sigs: list[str] = []
-                    turn_find_queries: list[str] = []
-                    turn_had_navigation = False
-                    turn_had_interaction = False
-                    turn_domain_switch = False
-                    turn_failed_navigation_count = 0
                     for idx, tc in enumerate(tool_calls):
                         fn = tc.get("function", {})
                         name = fn.get("name", "")
@@ -2707,15 +2496,9 @@ class TrialAgent:
                         # Keep arguments canonical when echoed back to OpenRouter.
                         fn["arguments"] = json.dumps(args, separators=(",", ":"))
                         tab_id = str(args.get("tab_id", "auto"))
-                        nav_url = ""
 
                         if name in {"navigate", "click", "type_text", "press_enter", "submit_form"}:
                             _invalidate_js_eval_cache(tab_id)
-
-                        if name == "navigate":
-                            nav_url = str(args.get("url", "")).strip()
-                        elif name in {"click", "type_text", "press_enter", "submit_form"}:
-                            turn_had_interaction = True
 
                         ui_name = _ui_tool_name(name)
                         ui_input = _truncate(_ui_tool_input(name, args), 200)
@@ -2733,7 +2516,6 @@ class TrialAgent:
                         flags_str = args.get("flags", "")
                         if name == "ddm" and any(f in flags_str for f in ("--new", "--tabs", "--close")):
                             preview_tab = ""
-                        tracking_tab_id = preview_tab or tab_id
 
                         tool_start_evt = {
                             "type": "tool_start",
@@ -2750,7 +2532,6 @@ class TrialAgent:
                         )
                         tool_ms = 0.0
                         cache_hit = False
-                        link_scan_blocked = False
                         execution_trace = (
                             ToolExecutionTrace()
                             if capture_checkpoint_identities
@@ -2761,38 +2542,26 @@ class TrialAgent:
                         if name == "js_eval":
                             expr = str(args.get("expression", "")).strip()
                             if expr:
-                                if not ns.allow_broad_link_scan(
-                                    page_url=ns.page_url_for_tab(tracking_tab_id),
-                                    tab_id=tracking_tab_id,
-                                    expression=expr,
-                                ):
-                                    link_scan_blocked = True
-                                    result = (
-                                        "LINK_SCAN_REPEAT_BLOCKED: You have already scanned all page links "
-                                        "twice here. Use an href already returned, use the site's search, "
-                                        "or answer from the evidence collected so far."
-                                    )
-                                else:
-                                    cache_key = (tab_id, expr)
-                                    cached = js_eval_cache.get(cache_key)
-                                    if cached:
-                                        cache_hit = True
-                                        cached["reuse_count"] = int(cached.get("reuse_count", 0)) + 1
-                                        cached_output = str(cached.get("result", ""))
-                                        if cached["reuse_count"] == 1:
-                                            result = (
-                                                f"{cached_output}\n\n"
-                                                "[cache] Reused identical js_eval result on the same tab. "
-                                                "If this isn't enough, switch strategy."
-                                            )
-                                        else:
-                                            result = (
-                                                "JS_EVAL_REPEAT_BLOCKED: Same js_eval expression repeated on "
-                                                "the same tab. Switch strategy (different selector, "
-                                                "ddm --text --find, ddm --at, or direct navigate)."
-                                            )
+                                cache_key = (tab_id, expr)
+                                cached = js_eval_cache.get(cache_key)
+                                if cached:
+                                    cache_hit = True
+                                    cached["reuse_count"] = int(cached.get("reuse_count", 0)) + 1
+                                    cached_output = str(cached.get("result", ""))
+                                    if cached["reuse_count"] == 1:
+                                        result = (
+                                            f"{cached_output}\n\n"
+                                            "[cache] Reused identical js_eval result on the same tab. "
+                                            "If this isn't enough, switch strategy."
+                                        )
+                                    else:
+                                        result = (
+                                            "JS_EVAL_REPEAT_BLOCKED: Same js_eval expression repeated on "
+                                            "the same tab. Switch strategy (different selector, "
+                                            "ddm --text --find, ddm --at, or direct navigate)."
+                                        )
 
-                        if not cache_hit and not link_scan_blocked:
+                        if not cache_hit:
                             tool_t0 = time.monotonic()
                             try:
                                 execute_kwargs = {}
@@ -2830,78 +2599,20 @@ class TrialAgent:
                                     }
                         if not isinstance(result, str):
                             result = str(result)
-                        page_url = (
-                            _page_url_from_tool_result(result)
-                            if name in {"navigate", "click", "type_text", "press_enter", "submit_form"}
-                            else ""
-                        )
                         navigation_not_found = False
                         if name == "navigate":
                             navigation_not_found = _navigation_result_is_not_found(result)
                             if navigation_not_found:
-                                turn_failed_navigation_count += 1
-                                # Track the actual missing page for subsequent
-                                # per-page guardrails, but never treat it as
-                                # successful research progress.
-                                if page_url or nav_url:
-                                    ns.observe_page(
-                                        page_url or nav_url,
-                                        tab_id=tracking_tab_id,
-                                    )
                                 result += (
                                     "\n\nNAVIGATION_NOT_FOUND: This URL did not resolve. Do not guess "
                                     "another article URL; use a discovered href, the site's search, or "
                                     "summarize the evidence already collected."
                                 )
-                            elif nav_url and _navigation_result_succeeded(result):
-                                confirmed_page_url = page_url or nav_url
-                                if ns.record_navigation(
-                                    confirmed_page_url,
-                                    tab_id=tracking_tab_id,
-                                ):
-                                    turn_had_navigation = True
-                                domain = _extract_domain(confirmed_page_url)
-                                if domain:
-                                    if ns.recent_domains and domain != ns.recent_domains[-1]:
-                                        turn_domain_switch = True
-                                    ns.recent_domains.append(domain)
-                            elif page_url:
-                                ns.observe_page(page_url, tab_id=tracking_tab_id)
-                        elif page_url:
-                            page_changed, page_is_new = ns.observe_page(
-                                page_url,
-                                tab_id=tracking_tab_id,
-                            )
-                            if page_changed and page_is_new:
-                                turn_had_navigation = True
-                                domain = _extract_domain(page_url)
-                                if domain:
-                                    if ns.recent_domains and domain != ns.recent_domains[-1]:
-                                        turn_domain_switch = True
-                                    ns.recent_domains.append(domain)
                         print(
                             f"[{session_id}] Tool {turn + 1}.{idx + 1} done: "
                             f"{name}{' [cache-hit]' if cache_hit else ''} ({tool_ms:.1f}ms) -> "
                             f"{_truncate(result.replace(chr(10), ' '), 180)}"
                         )
-                        if navigation_not_found:
-                            # Different guessed URLs must not masquerade as novel
-                            # research progress just because their 404 pages differ.
-                            turn_step_sigs.append(
-                                _tool_progress_sig(
-                                    "navigate",
-                                    {"outcome": "not_found"},
-                                    "not_found",
-                                )
-                            )
-                        else:
-                            turn_step_sigs.append(_tool_progress_sig(name, args, result))
-                        if name == "ddm":
-                            flags = str(args.get("flags", "")).strip()
-                            if flags.startswith("--text --find"):
-                                query = flags[len("--text --find"):].strip().lower()
-                                if query:
-                                    turn_find_queries.append(query)
 
                         is_screenshot = name == "screenshot" and _is_base64_png_blob(result)
                         show_user = args.get("show_user", False)
@@ -2980,17 +2691,6 @@ class TrialAgent:
                                 },
                             )
 
-                        ns.live_tool_log.append(
-                            {
-                                "turn": turn + 1,
-                                "tool": name,
-                                "args": args,
-                                "duration_ms": round(tool_ms, 1),
-                                "cache_hit": cache_hit,
-                                "output_preview": result[:3000],
-                            }
-                        )
-
                         # Truncate for history to keep context manageable
                         tool_call_id = tc.get("id") or f"tc-{turn + 1}-{idx + 1}"
                         tool_results.append({
@@ -2999,84 +2699,12 @@ class TrialAgent:
                             "content": result[:8000],
                         })
 
-                        # Collect reflex hints per tool call
-                        _rh = reflex.on_tool_result(name, args, result)
-                        if _rh:
-                            reflex_hints.append(_rh)
-                            print(f"[{session_id}] {_rh}")
-
                     messages.extend(tool_results)
 
-                    # Inject reflex hints after all tool results
-                    for _rh in reflex_hints:
-                        _append_tool_followup_guidance(messages, model, _rh)
-
-                    # Update stagnation via NudgeState
-                    ns.update_stagnation(
-                        turn_step_sigs, turn_find_queries,
-                        turn_had_navigation, turn_domain_switch,
-                        turn_had_interaction,
-                        failed_navigation_count=turn_failed_navigation_count,
-                    )
-
-                    # Run progress-based intervention
-                    _should_emit, feedback = ns.run_intervention(turn + 1)
-                    if _should_emit and feedback:
-                        prompt = (feedback.feedback_prompt or "").strip()
-                        if prompt:
-                            _append_tool_followup_guidance(messages, model, prompt)
-                            ns.intervention_events += 1
-                            ns.last_intervention_model_turn = turn + 1
-                            print(
-                                f"[{session_id}] Intervention {feedback.severity} "
-                                f"(reasons={','.join(feedback.reason_codes[:3])})"
-                            )
-                            await self._emit_intervention_event(
-                                session_id=session_id,
-                                agent_id=agent_id,
-                                severity=feedback.severity,
-                                prompt=prompt,
-                                messages=messages,
-                                tab_id=session_tab_id,
-                                model=model,
-                            )
-                            if feedback.severity == "nudge":
-                                prev_stagnation = ns.stagnation_score
-                                ns.apply_nudge_decay()
-                                print(
-                                    f"[{session_id}] Nudge decay: "
-                                    f"stall={prev_stagnation}->{ns.stagnation_score}"
-                                )
-                                ns.apply_nudge_reset()
-                                if INTERVENTION_NUDGE_RESET_PROGRESS:
-                                    print(
-                                        f"[{session_id}] Nudge reset: "
-                                        f"live_steps={len(ns.live_tool_log)} (kept), loops={ns.loop_events}"
-                                    )
-                            if feedback.severity == "hard_stop":
-                                ns.hard_stop_guard = True
-                                ns.hard_stop_recovery_used = 0
-
-                    # Check stall threshold
-                    action, guidance = ns.check_stall_threshold()
-                    if action == "guidance":
-                        print(
-                            f"[{session_id}] Stall strike "
-                            f"{ns.stall_force_strikes} "
-                            f"(score={ns.stagnation_score}) — continuing with guidance"
-                        )
-                        _append_tool_followup_guidance(messages, model, guidance)
-                    elif action == "force":
-                        await _force_final_response(
-                            f"Progress stalled (score={ns.stagnation_score}) — forcing final response",
-                            guidance,
-                        )
-                        return
-
-            # Absolute ceiling reached
-            print(f"[{session_id}] Reached absolute max turns ({MAX_ABSOLUTE_TURNS})")
+            # Max turns reached
+            print(f"[{session_id}] Reached max turns ({MAX_TURNS})")
             await _force_final_response(
-                f"Absolute max turns ({MAX_ABSOLUTE_TURNS}) reached",
+                f"Max turns ({MAX_TURNS}) reached",
                 _TERMINAL_FALLBACK,
             )
 
@@ -4108,33 +3736,12 @@ class LocalOpenRouterCLI:
         self.messages.append({"role": "user", "content": user_text})
         self.agent._append_transcript(self.session_id, "user", user_text)
 
-        ns = NudgeState()
-        reflex = ReflexState()
-        reflex.set_user_goal(user_text)
-
-        turn_cap = self.max_turns  # default 50, or --max-turns override
-        absolute_cap = max(turn_cap, MAX_ABSOLUTE_TURNS)  # respect explicit override
-
-        for turn in range(absolute_cap):
-            # --- Dynamic extension check ---
-            if turn >= turn_cap:
-                if ns.should_extend_turns():
-                    turn_cap = min(turn + EXTENSION_BLOCK, absolute_cap)
-                    # Replenish intervention budget for the new window
-                    ns.intervention_events = max(0, ns.intervention_events - 1)
-                    print(f"[dynamic-cap] Extended to {turn_cap} (turn {turn})")
-                else:
-                    print(f"[dynamic-cap] Extension denied at turn {turn} — forcing final response")
-                    break
-
+        for turn in range(self.max_turns):
             try:
                 if await self._compact_history(client):
                     print("[context] Auto-compacted old history.")
 
                 tool_choice = "auto" if self.enable_tools else "none"
-                if ns.hard_stop_guard and ns.hard_stop_recovery_used >= 1:
-                    tool_choice = "none"
-                    print("[intervention] Hard-stop guard: forcing final response.")
                 response = await self.agent._call_openrouter(
                     client, self.messages, self.model, tool_choice=tool_choice
                 )
@@ -4173,64 +3780,7 @@ class LocalOpenRouterCLI:
                 self._save_local_session()
                 return
 
-            sig = json.dumps(
-                [
-                    {
-                        "name": tc.get("function", {}).get("name"),
-                        "args": tc.get("function", {}).get("arguments"),
-                    }
-                    for tc in tool_calls
-                ],
-                sort_keys=True,
-            )
-            loop_detected, nudge_text, feedback = ns.check_loop(sig)
-
-            if loop_detected:
-                print("[loop] Repeated identical tool call. Forcing final text response.")
-                if feedback and getattr(feedback, "should_intervene", False):
-                    print(
-                        f"[intervention] {feedback.severity} "
-                        f"reasons={','.join(feedback.reason_codes[:3])} [loop-short-circuit]"
-                    )
-                    print(f"[intervention-prompt]\n{nudge_text}\n")
-                for tc in tool_calls:
-                    self.messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": tc.get("id", "loop"),
-                            "content": nudge_text,
-                        }
-                    )
-                final_text = ""
-                try:
-                    final_resp = await asyncio.wait_for(
-                        self.agent._call_openrouter(
-                            client, self.messages, self.model, tool_choice="none"
-                        ),
-                        timeout=FORCE_FINAL_TIMEOUT,
-                    )
-                    final_msg = final_resp["choices"][0]["message"]
-                    final_text = final_msg.get("content") or ""
-                    final_text = await self.agent._sanitize_user_output(
-                        client,
-                        self.model,
-                        final_text,
-                        session_id=self.session_id,
-                    )
-                    self.messages.append(final_msg)
-                except asyncio.TimeoutError:
-                    print(f"[loop] Final response request timed out after {FORCE_FINAL_TIMEOUT}s")
-                except Exception as e:
-                    print(f"[loop] Final response request failed: {e}")
-                if not final_text:
-                    final_text = "I got stuck and could not complete the task."
-                print(f"\nassistant> {final_text}\n")
-                self.agent._append_transcript(self.session_id, "assistant", final_text)
-                self._save_local_session()
-                return
-
             tool_results = []
-            reflex_hints: list[str] = []
             for idx, tc in enumerate(tool_calls):
                 fn = tc.get("function", {})
                 tool_name = fn.get("name", "")
@@ -4243,15 +3793,6 @@ class LocalOpenRouterCLI:
                     result = str(result)
                 print(f"[tool-result] {_truncate(result.replace(chr(10), ' '), 220)}")
 
-                ns.live_tool_log.append(
-                    {
-                        "turn": turn + 1,
-                        "tool": tool_name,
-                        "args": tool_args,
-                        "output_preview": result[:3000],
-                    }
-                )
-
                 tool_call_id = tc.get("id") or f"tc-{turn + 1}-{idx + 1}"
                 tool_results.append(
                     {
@@ -4261,45 +3802,7 @@ class LocalOpenRouterCLI:
                     }
                 )
 
-                # Collect reflex hints per tool call
-                _rh = reflex.on_tool_result(tool_name, tool_args, result)
-                if _rh:
-                    reflex_hints.append(_rh)
-                    print(f"[reflex] {_rh}")
-
             self.messages.extend(tool_results)
-
-            # Inject reflex hints after all tool results
-            for _rh in reflex_hints:
-                self.messages.append({"role": "system", "content": _rh})
-
-            # Run progress-based intervention via NudgeState
-            _should_emit, feedback = ns.run_intervention(turn + 1)
-            if _should_emit and feedback:
-                prompt = (feedback.feedback_prompt or "").strip()
-                if prompt:
-                    self.messages.append({"role": "system", "content": prompt})
-                    ns.intervention_events += 1
-                    ns.last_intervention_model_turn = turn + 1
-                    print(
-                        f"[intervention] {feedback.severity} "
-                        f"reasons={','.join(feedback.reason_codes[:3])}"
-                    )
-                    print(f"[intervention-prompt]\n{prompt}\n")
-                    if feedback.severity == "nudge":
-                        ns.apply_nudge_decay()
-                        ns.apply_nudge_reset()
-                        if INTERVENTION_NUDGE_RESET_PROGRESS:
-                            print(
-                                f"[intervention] Nudge reset: "
-                                f"live_steps={len(ns.live_tool_log)} (kept), loops={ns.loop_events}"
-                            )
-                    if feedback.severity == "hard_stop":
-                        ns.hard_stop_guard = True
-                        ns.hard_stop_recovery_used = 0
-
-            if ns.hard_stop_guard and tool_calls:
-                ns.hard_stop_recovery_used += 1
 
         print("[agent] Reached max turns for this user message.")
         self._save_local_session()

@@ -44,17 +44,14 @@ from orchestrator import (
     build_tools as _build_orchestrator_tools,
 )
 from context_compact import compact_messages, emergency_trim
-from nudge import (
-    NudgeState,
-    _is_base64_png_blob,
-    _extract_domain,
-    _tool_progress_sig,
-    intervention_runtime_available,
-    INTERVENTION_SCREENSHOT_ON_NUDGE,
-    INTERVENTION_SCREENSHOT_TIMEOUT,
-    INTERVENTION_NUDGE_RESET_PROGRESS,
-)
 from scheduler_agent import SCHEDULER_TOOL_NAMES, execute_scheduler_tool
+
+
+def _is_base64_png_blob(value: str) -> bool:
+    """Heuristic check for screenshot payloads (base64-encoded PNG or JPEG)."""
+    if not isinstance(value, str) or len(value) < 64:
+        return False
+    return value.startswith("iVBOR") or value.startswith("/9j/")
 
 
 DEFAULT_SERVER = "wss://api.unchainedsky.com"
@@ -292,55 +289,6 @@ class ChatAgent:
         except Exception as e:
             print(f"Failed to send event: {e}")
 
-    async def _emit_intervention_event(
-        self,
-        session_id: str,
-        agent_id: str,
-        severity: str,
-        prompt: str,
-        tab_id: str | None = None,
-    ):
-        """Emit intervention event and optional screenshot context."""
-        await self._send_event(session_id, {
-            "type": "tool_start",
-            "name": "intervention",
-            "input": severity,
-        })
-        await self._send_event(session_id, {
-            "type": "tool_result",
-            "name": "intervention",
-            "data": (prompt or "")[:1500],
-            "is_screenshot": False,
-        })
-
-        if severity != "nudge" or not INTERVENTION_SCREENSHOT_ON_NUDGE:
-            return
-
-        await self._send_event(session_id, {
-            "type": "tool_start",
-            "name": "intervention_screenshot",
-            "input": "current page",
-        })
-        try:
-            screenshot = await asyncio.wait_for(
-                self._execute_tool(agent_id, "screenshot", {"tab_id": "auto"}, tab_id=tab_id),
-                timeout=INTERVENTION_SCREENSHOT_TIMEOUT,
-            )
-        except asyncio.TimeoutError:
-            screenshot = f"Intervention screenshot timed out after {INTERVENTION_SCREENSHOT_TIMEOUT}s."
-        except Exception as e:
-            screenshot = f"Intervention screenshot failed: {e}"
-
-        if not isinstance(screenshot, str):
-            screenshot = str(screenshot)
-        is_ss = _is_base64_png_blob(screenshot)
-        await self._send_event(session_id, {
-            "type": "tool_result",
-            "name": "intervention_screenshot",
-            "data": screenshot if is_ss else screenshot[:3000],
-            "is_screenshot": is_ss,
-        })
-
     async def _handle_message(self, msg: dict):
         """Process a user message through Claude API tool-use loop."""
         session_id = msg["session_id"]
@@ -367,8 +315,6 @@ class ChatAgent:
         messages = self.sessions[session_id]
         messages.append({"role": "user", "content": user_text})
 
-        nudge = NudgeState()
-
         try:
             for turn in range(MAX_TURNS):
                 # Periodic context compaction (every 5 turns)
@@ -378,19 +324,12 @@ class ChatAgent:
                         print(f"[{session_id}] Compacted {cstats['compacted']} tool results "
                               f"({cstats['tokens_before']}→{cstats['tokens_after']} est tokens)")
 
-                # Hard-stop guard: force final after one recovery turn
-                extra_kwargs = {}
-                if nudge.hard_stop_guard and nudge.hard_stop_recovery_used >= 1:
-                    extra_kwargs["tool_choice"] = {"type": "none"}
-                    print(f"[{session_id}] Hard-stop guard: forcing final response")
-
                 response = await self.client.messages.create(
                     model=model,
                     max_tokens=4096,
                     system=system_prompt,
                     tools=tools,
                     messages=messages,
-                    **extra_kwargs,
                 )
 
                 # If done (no tool calls), send final text
@@ -410,79 +349,8 @@ class ChatAgent:
                     print(f"[{session_id}] Done ({turn + 1} turns)")
                     return
 
-                # Build tool-call signature for loop detection
-                tool_use_blocks = [b for b in response.content if b.type == "tool_use"]
-                if tool_use_blocks:
-                    sig = json.dumps([
-                        {"name": b.name, "args": json.dumps(b.input, sort_keys=True)}
-                        for b in tool_use_blocks
-                    ], sort_keys=True)
-                    loop_detected, loop_nudge, loop_feedback = nudge.check_loop(sig)
-                else:
-                    loop_detected = False
-
-                if loop_detected:
-                    # Emit intervention event if feedback available
-                    if loop_feedback and getattr(loop_feedback, "should_intervene", False):
-                        print(
-                            f"[{session_id}] Intervention {loop_feedback.severity} "
-                            f"(reasons={','.join(loop_feedback.reason_codes[:3])}) [loop-short-circuit]"
-                        )
-                        await self._emit_intervention_event(
-                            session_id, agent_id,
-                            getattr(loop_feedback, "severity", "hard_stop"),
-                            loop_nudge,
-                            tab_id=session_tab_id,
-                        )
-
-                    # Inject nudge into tool results, force final
-                    messages.append({
-                        "role": "assistant", "content": response.content,
-                    })
-                    nudge_results = []
-                    for b in tool_use_blocks:
-                        nudge_results.append({
-                            "type": "tool_result",
-                            "tool_use_id": b.id,
-                            "content": loop_nudge,
-                        })
-                    messages.append({"role": "user", "content": nudge_results})
-
-                    print(f"[{session_id}] Loop detected — forcing final response")
-                    try:
-                        final_resp = await self.client.messages.create(
-                            model=model,
-                            max_tokens=4096,
-                            system=system_prompt,
-                            tools=tools,
-                            messages=messages,
-                            tool_choice={"type": "none"},
-                        )
-                        text_parts = [b.text for b in final_resp.content
-                                      if hasattr(b, "text")]
-                        final_text = "\n".join(text_parts) if text_parts else ""
-                    except Exception as e:
-                        print(f"[{session_id}] Forced-final error: {e}")
-                        final_text = ""
-                    if not final_text:
-                        final_text = (
-                            "I got stuck in a loop and couldn't complete the task. "
-                            "Please try rephrasing your request."
-                        )
-                    await self._send_event(session_id, {
-                        "type": "text", "data": final_text,
-                    })
-                    self._save_session(session_id, messages)
-                    await self._send_event(session_id, {"type": "done"})
-                    return
-
                 # Execute tool calls
                 tool_results = []
-                turn_step_sigs = []
-                turn_find_queries = []
-                turn_had_navigation = False
-                turn_had_interaction = False
-                turn_domain_switch = False
 
                 for block in response.content:
                     if block.type != "tool_use":
@@ -492,17 +360,6 @@ class ChatAgent:
                                 "type": "text", "data": block.text,
                             })
                         continue
-
-                    # Track navigation/domain for stagnation
-                    if block.name == "navigate":
-                        turn_had_navigation = True
-                        domain = _extract_domain(str(block.input.get("url", "")))
-                        if domain:
-                            if nudge.recent_domains and domain != nudge.recent_domains[-1]:
-                                turn_domain_switch = True
-                            nudge.recent_domains.append(domain)
-                    elif block.name in {"click", "type_text", "press_enter", "submit_form"}:
-                        turn_had_interaction = True
 
                     await self._send_event(session_id, {
                         "type": "tool_start", "name": block.name,
@@ -518,31 +375,12 @@ class ChatAgent:
                         scheduler_grant_id=scheduler_grant_id,
                     )
 
-                    # Progress signature for stagnation tracking
-                    turn_step_sigs.append(
-                        _tool_progress_sig(block.name, block.input, result)
-                    )
-                    # Track --text --find queries
-                    if block.name == "ddm":
-                        flags = str(block.input.get("flags", "")).strip()
-                        if flags.startswith("--text --find"):
-                            query = flags[len("--text --find"):].strip().lower()
-                            if query:
-                                turn_find_queries.append(query)
-
                     is_screenshot = block.name == "screenshot" and _is_base64_png_blob(result)
                     await self._send_event(session_id, {
                         "type": "tool_result",
                         "name": block.name,
                         "data": result if is_screenshot else result[:3000],
                         "is_screenshot": is_screenshot,
-                    })
-
-                    nudge.live_tool_log.append({
-                        "turn": turn + 1,
-                        "tool": block.name,
-                        "args": block.input,
-                        "output_preview": result[:3000],
                     })
 
                     tool_results.append({
@@ -554,104 +392,7 @@ class ChatAgent:
                 messages.append({
                     "role": "assistant", "content": response.content,
                 })
-
-                # Update stagnation scoring
-                nudge.update_stagnation(
-                    turn_step_sigs, turn_find_queries,
-                    turn_had_navigation, turn_domain_switch,
-                    turn_had_interaction,
-                )
-
-                # Run progress-based intervention
-                should_emit, feedback = nudge.run_intervention(turn + 1)
-                intervention_text = ""
-                if should_emit and feedback:
-                    prompt = (feedback.feedback_prompt or "").strip()
-                    if prompt:
-                        intervention_text = prompt
-                        nudge.intervention_events += 1
-                        nudge.last_intervention_model_turn = turn + 1
-                        print(
-                            f"[{session_id}] Intervention {feedback.severity} "
-                            f"(reasons={','.join(feedback.reason_codes[:3])})"
-                        )
-                        await self._emit_intervention_event(
-                            session_id, agent_id,
-                            feedback.severity, prompt,
-                            tab_id=session_tab_id,
-                        )
-                        if feedback.severity == "nudge":
-                            prev_stagnation = nudge.stagnation_score
-                            nudge.apply_nudge_decay()
-                            print(
-                                f"[{session_id}] Nudge decay: "
-                                f"stall={prev_stagnation}->{nudge.stagnation_score}"
-                            )
-                            prev_steps = len(nudge.live_tool_log)
-                            nudge.apply_nudge_reset()
-                            if INTERVENTION_NUDGE_RESET_PROGRESS:
-                                print(
-                                    f"[{session_id}] Nudge reset: "
-                                    f"live_steps={prev_steps}->0"
-                                )
-                        if feedback.severity == "hard_stop":
-                            nudge.hard_stop_guard = True
-                            nudge.hard_stop_recovery_used = 0
-
-                # Assemble user message with tool results + optional intervention
-                user_content = tool_results[:]
-                if intervention_text:
-                    user_content.append({
-                        "type": "text",
-                        "text": intervention_text,
-                    })
-                messages.append({"role": "user", "content": user_content})
-
-                # Check stall threshold
-                action, guidance = nudge.check_stall_threshold()
-                if action == "guidance":
-                    print(
-                        f"[{session_id}] Stall strike "
-                        f"{nudge.stall_force_strikes} "
-                        f"(score={nudge.stagnation_score}) — continuing with guidance"
-                    )
-                    # Inject guidance as extra text in last user message
-                    if isinstance(messages[-1].get("content"), list):
-                        messages[-1]["content"].append({
-                            "type": "text", "text": guidance,
-                        })
-                elif action == "force":
-                    print(
-                        f"[{session_id}] Progress stalled "
-                        f"(score={nudge.stagnation_score}) — forcing final response"
-                    )
-                    try:
-                        final_resp = await self.client.messages.create(
-                            model=model,
-                            max_tokens=4096,
-                            system=system_prompt,
-                            tools=tools,
-                            messages=messages,
-                            tool_choice={"type": "none"},
-                        )
-                        text_parts = [b.text for b in final_resp.content
-                                      if hasattr(b, "text")]
-                        final_text = "\n".join(text_parts) if text_parts else ""
-                    except Exception as e:
-                        print(f"[{session_id}] Forced-final error: {e}")
-                        final_text = ""
-                    if not final_text:
-                        final_text = guidance
-                    await self._send_event(session_id, {
-                        "type": "text", "data": final_text,
-                    })
-                    self._save_session(session_id, messages)
-                    await self._send_event(session_id, {"type": "done"})
-                    return
-
-                # Hard-stop guard tracking
-                if nudge.hard_stop_guard and tool_use_blocks:
-                    nudge.hard_stop_recovery_used += 1
+                messages.append({"role": "user", "content": tool_results})
 
             # Hit max turns
             await self._send_event(session_id, {
