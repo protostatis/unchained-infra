@@ -22,7 +22,6 @@ from chat_agent_openrouter import (
     BrowserCheckpointState,
     ToolExecutionTrace,
     TrialAgent,
-    _append_tool_followup_guidance,
     _hosted_user_error,
     _load_hosted_internal_context_configuration,
     _openrouter_user_error,
@@ -1110,54 +1109,37 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
         resolve.assert_not_awaited()
         self.assertEqual(dispatch.await_args.args[1], "session-tab-prefix")
 
-    async def test_hosted_agent_blocks_third_broad_link_scan_on_page(self):
-        sid = "s-link-scan"
+    async def test_hosted_agent_does_not_inject_intervention_or_loop_abort(self):
+        sid = "s-no-intervention"
         self.agent.sessions[sid] = []
-        expression = (
-            "Array.from(document.querySelectorAll('a'))"
-            ".filter(a => a.href).map(a => a.href)"
-        )
-        expressions = [f"{expression}.slice(0, {limit})" for limit in (25, 50, 75)]
-        tool_response = {
+        repeated_tool = {
             "choices": [{
                 "message": {
                     "role": "assistant",
                     "content": "",
-                    "tool_calls": [
-                        {
-                            "id": f"links-{index}",
-                            "function": {
-                                "name": "js_eval",
-                                "arguments": json.dumps({"expression": expressions[index]}),
-                            },
-                        }
-                        for index in range(3)
-                    ],
+                    "tool_calls": [{
+                        "id": "call-repeat",
+                        "type": "function",
+                        "function": {"name": "ddm", "arguments": '{"flags":"--text"}'},
+                    }],
                 },
                 "finish_reason": "tool_calls",
             }],
         }
         final_response = {
             "choices": [{
-                "message": {"role": "assistant", "content": "done"},
+                "message": {"role": "assistant", "content": "completed cleanly"},
                 "finish_reason": "stop",
             }],
         }
-        execute_tool = AsyncMock(return_value="https://example.test/article")
+        call_model = AsyncMock(side_effect=[repeated_tool, repeated_tool, repeated_tool, final_response])
+        execute_tool = AsyncMock(return_value="page text")
         send = AsyncMock()
 
         with (
-            patch.object(
-                self.agent,
-                "_call_openrouter",
-                new=AsyncMock(side_effect=[tool_response, final_response]),
-            ),
+            patch.object(self.agent, "_call_openrouter", new=call_model),
             patch.object(self.agent, "_execute_tool", new=execute_tool),
-            patch.object(
-                self.agent,
-                "_sanitize_user_output",
-                new=AsyncMock(return_value="done"),
-            ),
+            patch.object(self.agent, "_sanitize_user_output", new=AsyncMock(return_value="completed cleanly")),
             patch.object(self.agent, "_send", new=send),
             patch.object(self.agent, "_save_session"),
         ):
@@ -1165,183 +1147,22 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 "session_id": sid,
                 "agent_id": "client-browser",
                 "tab_id": "tab-1",
-                "user_id": "u-link-scan",
-                "message": "find articles",
-            })
-
-        self.assertEqual(execute_tool.await_count, 2)
-        tool_results = [
-            call.args[1]
-            for call in send.await_args_list
-            if len(call.args) > 1 and call.args[1].get("type") == "tool_result"
-        ]
-        self.assertTrue(
-            any(
-                result["data"].startswith("LINK_SCAN_REPEAT_BLOCKED")
-                for result in tool_results
-            )
-        )
-
-    async def test_hosted_agent_tracks_actual_pages_after_redirects_and_clicks(self):
-        sid = "s-page-tracking"
-        self.agent.sessions[sid] = []
-        expression = (
-            "Array.from(document.querySelectorAll('a'))"
-            ".filter(a => a.href).map(a => a.href)"
-        )
-        expressions = [f"{expression}.slice(0, {limit})" for limit in (25, 50, 75, 100)]
-        redirected_url = "https://example.test/redirected"
-        article_url = "https://example.test/article"
-
-        def tool_call(call_id, name, args):
-            return {
-                "id": call_id,
-                "function": {"name": name, "arguments": json.dumps(args)},
-            }
-
-        tool_response = {
-            "choices": [{
-                "message": {
-                    "role": "assistant",
-                    "content": "",
-                    "tool_calls": [
-                        tool_call("nav-start", "navigate", {"url": "https://example.test/start"}),
-                        tool_call("links-1", "js_eval", {"expression": expressions[0]}),
-                        tool_call("nav-canonical", "navigate", {"url": redirected_url}),
-                        tool_call("links-2", "js_eval", {"expression": expressions[1]}),
-                        tool_call("links-3", "js_eval", {"expression": expressions[2]}),
-                        tool_call("open-article", "click", {"x": 100, "y": 200}),
-                        tool_call("article-links", "js_eval", {"expression": expressions[3]}),
-                    ],
-                },
-                "finish_reason": "tool_calls",
-            }],
-        }
-        final_response = {
-            "choices": [{
-                "message": {"role": "assistant", "content": "done"},
-                "finish_reason": "stop",
-            }],
-        }
-        execute_tool = AsyncMock(side_effect=[
-            f"Navigated to: {redirected_url}\nTitle: Redirect destination",
-            "redirected links one",
-            f"Navigated to: {redirected_url}\nTitle: Redirect destination",
-            "redirected links two",
-            f"Clicked A\n--- changed ---\nurl: {article_url}",
-            "article links",
-        ])
-        send = AsyncMock()
-
-        with (
-            patch.object(
-                self.agent,
-                "_call_openrouter",
-                new=AsyncMock(side_effect=[tool_response, final_response]),
-            ),
-            patch.object(self.agent, "_execute_tool", new=execute_tool),
-            patch.object(self.agent, "_emit_live_preview", new=AsyncMock()),
-            patch.object(
-                self.agent,
-                "_sanitize_user_output",
-                new=AsyncMock(return_value="done"),
-            ),
-            patch.object(self.agent, "_send", new=send),
-            patch.object(self.agent, "_save_session"),
-        ):
-            await self.agent._handle_message({
-                "session_id": sid,
-                "agent_id": "client-browser",
-                "tab_id": "tab-1",
-                "user_id": "u-page-tracking",
-                "message": "find articles",
-            })
-
-        self.assertEqual(execute_tool.await_count, 6)
-        tool_results = [
-            call.args[1]
-            for call in send.await_args_list
-            if len(call.args) > 1 and call.args[1].get("type") == "tool_result"
-        ]
-        blocked = [
-            result for result in tool_results
-            if result["data"].startswith("LINK_SCAN_REPEAT_BLOCKED")
-        ]
-        self.assertEqual(len(blocked), 1)
-        self.assertIn("article links", [result["data"] for result in tool_results])
-
-    async def test_hosted_agent_stops_distinct_not_found_url_guesses(self):
-        sid = "s-not-found-stall"
-        self.agent.sessions[sid] = []
-
-        def navigation_response(call_id, url):
-            return {
-                "choices": [{
-                    "message": {
-                        "role": "assistant",
-                        "content": "",
-                        "tool_calls": [{
-                            "id": call_id,
-                            "function": {
-                                "name": "navigate",
-                                "arguments": json.dumps({"url": url}),
-                            },
-                        }],
-                    },
-                    "finish_reason": "tool_calls",
-                }],
-            }
-
-        final_response = {
-            "choices": [{
-                "message": {"role": "assistant", "content": "I could not verify an article."},
-                "finish_reason": "stop",
-            }],
-        }
-        urls = [
-            "https://example.test/guessed-one",
-            "https://example.test/guessed-two",
-            "https://example.test/guessed-three",
-        ]
-        execute_tool = AsyncMock(side_effect=[
-            f"Navigated to: {url}\nTitle: Page Not Found" for url in urls
-        ])
-        provider = AsyncMock(side_effect=[
-            *(navigation_response(f"missing-{index}", url) for index, url in enumerate(urls, 1)),
-            final_response,
-        ])
-        send = AsyncMock()
-
-        with (
-            patch.object(self.agent, "_call_openrouter", new=provider),
-            patch.object(self.agent, "_execute_tool", new=execute_tool),
-            patch.object(
-                self.agent,
-                "_sanitize_user_output",
-                new=AsyncMock(return_value="I could not verify an article."),
-            ),
-            patch.object(self.agent, "_send", new=send),
-            patch.object(self.agent, "_save_session"),
-            patch("nudge.intervention_runtime_available", return_value=False),
-        ):
-            await self.agent._handle_message({
-                "session_id": sid,
-                "agent_id": "client-browser",
-                "tab_id": "tab-1",
-                "user_id": "u-not-found-stall",
-                "message": "find the article",
+                "user_id": "u-no-intervention",
+                "message": "check page",
+                "model": "deepseek-v4-flash",
             })
 
         self.assertEqual(execute_tool.await_count, 3)
-        self.assertEqual(provider.await_count, 4)
-        self.assertEqual(provider.await_args_list[-1].kwargs["tool_choice"], "none")
-        tool_results = [
-            call.args[1]
+        self.assertEqual(call_model.await_count, 4)
+        emitted_names = [
+            call.args[1].get("name")
             for call in send.await_args_list
-            if len(call.args) > 1 and call.args[1].get("type") == "tool_result"
+            if len(call.args) > 1 and isinstance(call.args[1], dict)
         ]
-        self.assertEqual(len(tool_results), 3)
-        self.assertTrue(all("NAVIGATION_NOT_FOUND" in result["data"] for result in tool_results))
+        self.assertNotIn("intervention", emitted_names)
+        self.assertNotIn("intervention_screenshot", emitted_names)
+        sent_messages = call_model.await_args_list[-1].args[1]
+        self.assertEqual([m["role"] for m in sent_messages if m["role"] == "system"], ["system"])
 
     async def test_forced_final_retries_tool_response_and_persists_canonical_text(self):
         sid = "s-forced-final-retry"
@@ -1352,7 +1173,7 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     "role": "assistant",
                     "content": "",
                     "tool_calls": [{
-                        "id": "loop-call",
+                        "id": "max-turn-call",
                         "type": "function",
                         "function": {"name": "ddm", "arguments": "{}"},
                     }],
@@ -1380,19 +1201,11 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 "finish_reason": "stop",
             }],
         }
-        loop_state = SimpleNamespace(
-            hard_stop_guard=False,
-            hard_stop_recovery_used=0,
-            check_loop=lambda _signature: (
-                True,
-                "Stop retrying the same action.",
-                SimpleNamespace(should_intervene=False),
-            ),
-        )
         call_model = AsyncMock(side_effect=[tool_response, malformed_final, valid_retry])
 
         with (
-            patch("chat_agent_openrouter.NudgeState", return_value=loop_state),
+            patch("chat_agent_openrouter.MAX_TURNS", 1),
+            patch.object(self.agent, "_execute_tool", new=AsyncMock(return_value="layout")),
             patch.object(self.agent, "_call_openrouter", new=call_model),
             patch.object(self.agent, "_sanitize_user_output", wraps=self.agent._sanitize_user_output),
             patch.object(self.agent, "_send", new=AsyncMock()),
@@ -1425,7 +1238,7 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     "role": "assistant",
                     "content": "",
                     "tool_calls": [{
-                        "id": "loop-call",
+                        "id": "max-turn-call",
                         "type": "function",
                         "function": {"name": "ddm", "arguments": "{}"},
                     }],
@@ -1448,20 +1261,12 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 "finish_reason": "stop",
             }],
         }
-        loop_state = SimpleNamespace(
-            hard_stop_guard=False,
-            hard_stop_recovery_used=0,
-            check_loop=lambda _signature: (
-                True,
-                "Stop retrying the same action.",
-                SimpleNamespace(should_intervene=False),
-            ),
-        )
         call_model = AsyncMock(side_effect=[tool_response, malformed_final, malformed_final])
         send = AsyncMock()
 
         with (
-            patch("chat_agent_openrouter.NudgeState", return_value=loop_state),
+            patch("chat_agent_openrouter.MAX_TURNS", 1),
+            patch.object(self.agent, "_execute_tool", new=AsyncMock(return_value="layout")),
             patch.object(self.agent, "_call_openrouter", new=call_model),
             patch.object(self.agent, "_send", new=send),
             patch.object(self.agent, "_save_session") as save_session,
@@ -1473,7 +1278,8 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 "message": "inspect the page",
             })
 
-        fallback = "I got stuck in a loop and couldn't complete the task. Please try rephrasing your request."
+        import chat_agent_openrouter
+        fallback = chat_agent_openrouter._TERMINAL_FALLBACK
         saved_messages = save_session.call_args.args[1]
         self.assertEqual(saved_messages[-1], {"role": "assistant", "content": fallback})
         self.assertNotIn("DSML", json.dumps(saved_messages))
@@ -1483,86 +1289,6 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
             if len(call.args) > 1 and call.args[1].get("type") == "text"
         ]
         self.assertEqual(sent_text, [fallback])
-
-    async def test_hard_stop_terminalizes_before_another_model_tool_call(self):
-        sid = "s-hard-stop-terminal"
-        self.agent.sessions[sid] = []
-        self.agent._session_billing_runs[sid] = "run-hard-stop"
-        tool_response = {
-            "choices": [{
-                "message": {
-                    "role": "assistant",
-                    "content": "",
-                    "tool_calls": [{
-                        "id": "action-call",
-                        "type": "function",
-                        "function": {"name": "ddm", "arguments": "{}"},
-                    }],
-                },
-                "finish_reason": "tool_calls",
-            }],
-        }
-        final_response = {
-            "choices": [{
-                "message": {"role": "assistant", "content": "stopped safely"},
-                "finish_reason": "stop",
-            }],
-        }
-
-        class HardStopState:
-            hard_stop_guard = False
-            hard_stop_recovery_used = 0
-            intervention_events = 0
-            live_tool_log = []
-
-            def check_loop(self, _signature):
-                return False, "", None
-
-            def update_stagnation(self, *_args, **_kwargs):
-                pass
-
-            def run_intervention(self, _turn):
-                if not self.hard_stop_guard:
-                    return True, SimpleNamespace(
-                        feedback_prompt="Stop taking browser actions.",
-                        severity="hard_stop",
-                        reason_codes=["test"],
-                    )
-                return False, None
-
-            def check_stall_threshold(self):
-                return "none", ""
-
-            def should_extend_turns(self):
-                return False
-
-        call_model = AsyncMock(side_effect=[tool_response, final_response])
-        execute_tool = AsyncMock(return_value="layout")
-
-        with (
-            patch("chat_agent_openrouter.NudgeState", return_value=HardStopState()),
-            patch.object(self.agent, "_call_openrouter", new=call_model),
-            patch.object(self.agent, "_execute_tool", new=execute_tool),
-            patch.object(self.agent, "_send", new=AsyncMock()),
-            patch.object(self.agent, "_save_session"),
-        ):
-            await self.agent._handle_message({
-                "session_id": sid,
-                "agent_id": "client-browser",
-                "user_id": "u-hard-stop",
-                "message": "inspect the page",
-            })
-
-        self.assertEqual(execute_tool.await_count, 1)
-        self.assertEqual(call_model.await_count, 2)
-        self.assertEqual(
-            [call.kwargs["tool_choice"] for call in call_model.await_args_list],
-            ["auto", "none"],
-        )
-        self.assertEqual(
-            call_model.await_args_list[-1].kwargs["provider_timeout"],
-            35,
-        )
 
     async def test_billed_forced_final_does_not_retry_after_successful_malformed_response(self):
         sid = "s-billed-forced-final"
@@ -1574,7 +1300,7 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     "role": "assistant",
                     "content": "",
                     "tool_calls": [{
-                        "id": "loop-call",
+                        "id": "max-turn-call",
                         "type": "function",
                         "function": {"name": "ddm", "arguments": "{}"},
                     }],
@@ -1591,19 +1317,11 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 "finish_reason": "stop",
             }],
         }
-        loop_state = SimpleNamespace(
-            hard_stop_guard=False,
-            hard_stop_recovery_used=0,
-            check_loop=lambda _signature: (
-                True,
-                "Stop retrying the same action.",
-                SimpleNamespace(should_intervene=False),
-            ),
-        )
         call_model = AsyncMock(side_effect=[tool_response, malformed_final])
 
         with (
-            patch("chat_agent_openrouter.NudgeState", return_value=loop_state),
+            patch("chat_agent_openrouter.MAX_TURNS", 1),
+            patch.object(self.agent, "_execute_tool", new=AsyncMock(return_value="layout")),
             patch.object(self.agent, "_call_openrouter", new=call_model),
             patch.object(self.agent, "_send", new=AsyncMock()),
             patch.object(self.agent, "_save_session"),
@@ -1626,7 +1344,7 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     "role": "assistant",
                     "content": "",
                     "tool_calls": [{
-                        "id": "loop-call",
+                        "id": "max-turn-call",
                         "type": "function",
                         "function": {"name": "ddm", "arguments": "{}"},
                     }],
@@ -1640,15 +1358,6 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 "finish_reason": "stop",
             }],
         }
-        loop_state = SimpleNamespace(
-            hard_stop_guard=False,
-            hard_stop_recovery_used=0,
-            check_loop=lambda _signature: (
-                True,
-                "Stop retrying the same action.",
-                SimpleNamespace(should_intervene=False),
-            ),
-        )
         call_model = AsyncMock(side_effect=[tool_response, final_response])
         saved_snapshots = []
         strict_saves = 0
@@ -1662,7 +1371,8 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     raise OSError("disk full")
 
         with (
-            patch("chat_agent_openrouter.NudgeState", return_value=loop_state),
+            patch("chat_agent_openrouter.MAX_TURNS", 1),
+            patch.object(self.agent, "_execute_tool", new=AsyncMock(return_value="layout")),
             patch.object(self.agent, "_call_openrouter", new=call_model),
             patch.object(self.agent, "_send", new=AsyncMock()),
             patch.object(self.agent, "_save_session", side_effect=save_session),
@@ -3400,79 +3110,6 @@ class DeepSeekProviderCallTests(unittest.IsolatedAsyncioTestCase):
             "DeepSeek rejected model deepseek-v4-flash: tool message ordering is invalid",
         )
         self.assertNotIn("OpenRouter", message)
-
-    def test_direct_deepseek_skips_optional_tool_followup_system_guidance(self):
-        messages = [{"role": "tool", "tool_call_id": "call-1", "content": "done"}]
-
-        appended = _append_tool_followup_guidance(
-            messages, "deepseek-v4-flash", "internal nudge"
-        )
-
-        self.assertFalse(appended)
-        self.assertEqual(len(messages), 1)
-
-    async def test_direct_deepseek_nudge_screenshot_preserves_tool_adjacency(self):
-        session_id = "s-deepseek-loop"
-        self.agent.sessions[session_id] = []
-        tool_response = {
-            "choices": [{
-                "message": {
-                    "role": "assistant",
-                    "content": "",
-                    "reasoning_content": "Need browser evidence.",
-                    "tool_calls": [{
-                        "id": "call-1",
-                        "type": "function",
-                        "function": {"name": "ddm", "arguments": '{"flags":"--text"}'},
-                    }],
-                },
-                "finish_reason": "tool_calls",
-            }],
-        }
-        final_response = {
-            "choices": [{
-                "message": {"role": "assistant", "content": "done"},
-                "finish_reason": "stop",
-            }],
-        }
-        loop_feedback = SimpleNamespace(
-            should_intervene=True,
-            severity="nudge",
-            reason_codes=[],
-        )
-        loop_state = SimpleNamespace(
-            hard_stop_guard=False,
-            hard_stop_recovery_used=0,
-            check_loop=lambda _signature: (True, "Stop retrying.", loop_feedback),
-        )
-        call_model = AsyncMock(side_effect=[tool_response, final_response])
-
-        with (
-            patch("chat_agent_openrouter.NudgeState", return_value=loop_state),
-            patch("chat_agent_openrouter.INTERVENTION_SCREENSHOT_ON_NUDGE", True),
-            patch.object(self.agent, "_call_openrouter", new=call_model),
-            patch.object(self.agent, "_execute_tool", new=AsyncMock(return_value="iVBOR" + "A" * 64)),
-            patch.object(self.agent, "_sanitize_user_output", new=AsyncMock(return_value="done")),
-            patch.object(self.agent, "_send", new=AsyncMock()),
-            patch.object(self.agent, "_save_session"),
-        ):
-            await self.agent._handle_message({
-                "session_id": session_id,
-                "agent_id": "client-browser",
-                "message": "inspect this page",
-                "model": "deepseek-v4-flash",
-            })
-
-        forced_final_messages = call_model.await_args_list[1].args[1]
-        tool_call_index = next(
-            index
-            for index, message in enumerate(forced_final_messages)
-            if message.get("role") == "assistant" and message.get("tool_calls")
-        )
-        self.assertEqual(forced_final_messages[tool_call_index + 1]["role"], "tool")
-        self.assertEqual(
-            forced_final_messages[tool_call_index + 1]["tool_call_id"], "call-1"
-        )
 
     async def test_direct_deepseek_strips_escaped_tool_call_xml(self):
         payload = '{"name":"navigate","arguments":{"url":"https://example.test"}}'

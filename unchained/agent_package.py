@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 import zipfile
 
-VERSION = "0.3.133"  # honour reconnect delays and keep reconnect logs to one line
+VERSION = "0.3.134"  # remove nudge/intervention/reflex guards from chat agents
 # 0.3.49-0.3.52 were consumed by earlier iterations of the startup-tab
 # fix during PR review; keep the version monotonic for packaged clients.
 # 0.3.57 is the first packaged client version that advertises the
@@ -65,7 +65,6 @@ _PACKAGE_FILES = {
     "unchained/scheduler_tool.py": "scheduler_tool.py",
     "scheduled_jobs.json": "scheduled_jobs.example.json",
     "unchained/auth.py": "auth.py",
-    "unchained/nudge.py": "nudge.py",
     "unchained/cdp_tool.py": "cdp_tool_packaged.py",
 }
 

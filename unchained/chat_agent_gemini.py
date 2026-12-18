@@ -32,39 +32,12 @@ import websockets
 import cloud_tools
 from chat_event_transport import CHAT_WS_MAX_MESSAGE_BYTES, send_agent_event
 from context_compact import compact_messages, emergency_trim
-from nudge import (
-    NudgeState,
-    _is_base64_png_blob,
-    _extract_domain,
-    _hash_sig,
-    _normalize_for_progress,
-    _tool_progress_sig,
-    intervention_runtime_available,
-    should_emit_intervention,
-    _severity_rank,
-    _INTERVENTION_IMPORT_ERROR,
-    STALL_SCORE_THRESHOLD,
-    STALL_FORCE_FINAL_STRIKES,
-    STALL_NAV_GRACE_TURNS,
-    LOOP_SHORT_CIRCUIT_REPEAT_THRESHOLD,
-    STALL_VARIETY_WINDOW,
-    STALL_FIND_WINDOW,
-    STALL_FIND_DISTINCT_MAX,
-    INTERVENTION_ENABLED,
-    INTERVENTION_MIN_SEVERITY,
-    INTERVENTION_MIN_TOOL_STEPS,
-    INTERVENTION_COOLDOWN_TURNS,
-    INTERVENTION_MAX_EVENTS,
-    INTERVENTION_NUDGE_STALL_DECAY,
-    INTERVENTION_NUDGE_RESET_PROGRESS,
-    INTERVENTION_SCREENSHOT_ON_NUDGE,
-    INTERVENTION_SCREENSHOT_TIMEOUT,
-)
 
 # Reuse system prompt, tools, and helpers from the OpenRouter agent
 from chat_agent_openrouter import (
     SYSTEM_PROMPT,
     TOOLS,
+    _is_base64_png_blob,
     _truncate,
     _decode_tool_arguments,
     _ui_tool_name,
@@ -79,12 +52,6 @@ from scheduler_agent import (
     build_system_prompt,
     execute_scheduler_tool,
 )
-
-try:
-    from reflex import ReflexState, REFLEX_ENABLED
-except ImportError:
-    REFLEX_ENABLED = False
-    ReflexState = None
 
 
 # ---------------------------------------------------------------------------
@@ -185,48 +152,6 @@ class GeminiChatAgent:
             "I hit an internal formatting issue while preparing the response. "
             "I can continue and provide a clean summary if you want me to proceed."
         )
-
-    # --- Intervention events ---
-
-    async def _emit_intervention_event(
-        self, session_id: str, agent_id: str, severity: str, prompt: str,
-        messages: list | None = None, tab_id: str | None = None,
-    ):
-        await self._send(session_id, {
-            "type": "tool_start", "name": "intervention", "input": severity,
-        })
-        await self._send(session_id, {
-            "type": "tool_result", "name": "intervention",
-            "data": (prompt or "")[:1500], "is_screenshot": False,
-        })
-        if severity != "nudge" or not INTERVENTION_SCREENSHOT_ON_NUDGE:
-            return
-        await self._send(session_id, {
-            "type": "tool_start", "name": "intervention_screenshot", "input": "current page",
-        })
-        try:
-            screenshot = await asyncio.wait_for(
-                self._execute_tool(agent_id, "screenshot", {}, tab_id=tab_id),
-                timeout=INTERVENTION_SCREENSHOT_TIMEOUT,
-            )
-        except asyncio.TimeoutError:
-            screenshot = f"Intervention screenshot timed out after {INTERVENTION_SCREENSHOT_TIMEOUT}s."
-        except Exception as e:
-            screenshot = f"Intervention screenshot failed: {e}"
-        if not isinstance(screenshot, str):
-            screenshot = str(screenshot)
-        is_screenshot = _is_base64_png_blob(screenshot)
-        await self._send(session_id, {
-            "type": "tool_result", "name": "intervention_screenshot",
-            "data": screenshot if is_screenshot else screenshot[:3000],
-            "is_screenshot": is_screenshot, "visible": False,
-        })
-        if is_screenshot and messages is not None:
-            messages.append({
-                "role": "system",
-                "content": "Intervention context: a fresh screenshot was captured. "
-                           "Re-orient on the current page state before choosing the next action.",
-            })
 
     # --- Connection ---
 
@@ -532,11 +457,6 @@ class GeminiChatAgent:
             messages.insert(0, {"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": user_text})
 
-        ns = NudgeState()
-        reflex = ReflexState() if ReflexState else None
-        if reflex:
-            reflex.set_user_goal(user_text)
-
         try:
             async with httpx.AsyncClient() as client:
                 async def _force_final_response(reason_log: str, fallback: str):
@@ -565,22 +485,7 @@ class GeminiChatAgent:
                     self._save_session(session_id, messages)
                     await self._send(session_id, {"type": "done"})
 
-                turn_cap = MAX_TURNS
-
-                for turn in range(MAX_ABSOLUTE_TURNS):
-                    # Dynamic extension
-                    if turn >= turn_cap:
-                        if ns.should_extend_turns():
-                            turn_cap = min(turn + EXTENSION_BLOCK, MAX_ABSOLUTE_TURNS)
-                            ns.intervention_events = max(0, ns.intervention_events - 1)
-                            print(f"[{session_id}] Dynamic extension: cap now {turn_cap} (turn {turn})")
-                        else:
-                            await _force_final_response(
-                                f"Dynamic cap: extension denied at turn {turn}",
-                                "I've completed my research. Here's what I found so far.",
-                            )
-                            return
-
+                for turn in range(MAX_TURNS):
                     # Periodic context compaction (every 5 turns)
                     if turn > 0 and turn % 5 == 0:
                         messages, cstats = compact_messages(messages, fmt="openai")
@@ -589,12 +494,9 @@ class GeminiChatAgent:
                                   f"({cstats['tokens_before']}→{cstats['tokens_after']} est tokens)")
 
                     try:
-                        next_tool_choice = "none" if (ns.hard_stop_guard and ns.hard_stop_recovery_used >= 1) else "auto"
-                        if next_tool_choice == "none":
-                            print(f"[{session_id}] Hard-stop guard: forcing final response")
                         response = await self._call_gemini(
                             client, messages, model,
-                            tool_choice=next_tool_choice, gemini_key=gemini_key, tools=tools,
+                            tool_choice="auto", gemini_key=gemini_key, tools=tools,
                         )
                     except httpx.HTTPStatusError as e:
                         if e.response.status_code == 400 and len(messages) > TRIM_ON_ERROR + 1:
@@ -613,40 +515,6 @@ class GeminiChatAgent:
                     tool_calls = message.get("tool_calls") or []
                     messages.append(message)
 
-                    # Loop detection
-                    loop_detected = False
-                    if tool_calls:
-                        sig = json.dumps([
-                            {"name": tc.get("function", {}).get("name"),
-                             "args": tc.get("function", {}).get("arguments")}
-                            for tc in tool_calls
-                        ], sort_keys=True)
-                        loop_detected, nudge_text, feedback = ns.check_loop(sig)
-
-                        if loop_detected:
-                            if feedback and getattr(feedback, "should_intervene", False):
-                                await self._emit_intervention_event(
-                                    session_id=session_id, agent_id=agent_id,
-                                    severity=getattr(feedback, "severity", "hard_stop"),
-                                    prompt=nudge_text, messages=messages,
-                                    tab_id=session_tab_id,
-                                )
-                            for tc in tool_calls:
-                                messages.append({
-                                    "role": "tool",
-                                    "tool_call_id": tc.get("id", "loop"),
-                                    "content": nudge_text,
-                                })
-                            await _force_final_response(
-                                "Loop detected — forcing final response",
-                                "I got stuck in a loop and couldn't complete the task. "
-                                "Please try rephrasing your request.",
-                            )
-                            return
-
-                    if loop_detected:
-                        continue
-
                     # No tool calls → final answer
                     if not tool_calls:
                         text = message.get("content") or ""
@@ -664,31 +532,12 @@ class GeminiChatAgent:
 
                     # Execute tool calls
                     tool_results = []
-                    reflex_hints: list[str] = []
-                    turn_step_sigs: list[str] = []
-                    turn_find_queries: list[str] = []
-                    turn_had_navigation = False
-                    turn_had_interaction = False
-                    turn_domain_switch = False
 
                     for idx, tc in enumerate(tool_calls):
                         fn = tc.get("function", {})
                         name = fn.get("name", "")
                         args = _decode_tool_arguments(fn.get("arguments"))
                         fn["arguments"] = json.dumps(args, separators=(",", ":"))
-
-                        if name == "navigate":
-                            nav_url = str(args.get("url", "")).strip()
-                            if nav_url and nav_url != ns.last_nav_url:
-                                turn_had_navigation = True
-                            ns.last_nav_url = nav_url
-                            domain = _extract_domain(nav_url)
-                            if domain:
-                                if ns.recent_domains and domain != ns.recent_domains[-1]:
-                                    turn_domain_switch = True
-                                ns.recent_domains.append(domain)
-                        elif name in {"click", "type_text", "press_enter", "submit_form"}:
-                            turn_had_interaction = True
 
                         ui_name = _ui_tool_name(name)
                         ui_input = _truncate(_ui_tool_input(name, args), 200)
@@ -719,14 +568,6 @@ class GeminiChatAgent:
                         print(f"[{session_id}] Tool {turn + 1}.{idx + 1} done: "
                               f"{name} -> {_truncate(result.replace(chr(10), ' '), 180)}")
 
-                        turn_step_sigs.append(_tool_progress_sig(name, args, result))
-                        if name == "ddm":
-                            flags = str(args.get("flags", "")).strip()
-                            if flags.startswith("--text --find"):
-                                query = flags[len("--text --find"):].strip().lower()
-                                if query:
-                                    turn_find_queries.append(query)
-
                         is_screenshot = name == "screenshot" and _is_base64_png_blob(result)
                         show_user = args.get("show_user", False)
                         await self._send(session_id, {
@@ -736,11 +577,6 @@ class GeminiChatAgent:
                             "visible": is_screenshot and bool(show_user),
                         })
 
-                        ns.live_tool_log.append({
-                            "turn": turn + 1, "tool": name,
-                            "args": args, "output_preview": result[:3000],
-                        })
-
                         tool_call_id = tc.get("id") or f"tc-{turn + 1}-{idx + 1}"
                         tool_results.append({
                             "role": "tool",
@@ -748,61 +584,12 @@ class GeminiChatAgent:
                             "content": result[:8000],
                         })
 
-                        if reflex:
-                            _rh = reflex.on_tool_result(name, args, result)
-                            if _rh:
-                                reflex_hints.append(_rh)
-
                     messages.extend(tool_results)
 
-                    for _rh in reflex_hints:
-                        messages.append({"role": "system", "content": _rh})
-
-                    # Stagnation tracking
-                    ns.update_stagnation(
-                        turn_step_sigs, turn_find_queries,
-                        turn_had_navigation, turn_domain_switch,
-                        turn_had_interaction,
-                    )
-
-                    # Progress-based intervention
-                    _should_emit, feedback = ns.run_intervention(turn + 1)
-                    if _should_emit and feedback:
-                        prompt = (feedback.feedback_prompt or "").strip()
-                        if prompt:
-                            messages.append({"role": "system", "content": prompt})
-                            ns.intervention_events += 1
-                            ns.last_intervention_model_turn = turn + 1
-                            await self._emit_intervention_event(
-                                session_id=session_id, agent_id=agent_id,
-                                severity=feedback.severity, prompt=prompt,
-                                messages=messages, tab_id=session_tab_id,
-                            )
-                            if feedback.severity == "nudge":
-                                ns.apply_nudge_decay()
-                                ns.apply_nudge_reset()
-                            if feedback.severity == "hard_stop":
-                                ns.hard_stop_guard = True
-                                ns.hard_stop_recovery_used = 0
-
-                    # Stall threshold
-                    action, guidance = ns.check_stall_threshold()
-                    if action == "guidance":
-                        messages.append({"role": "system", "content": guidance})
-                    elif action == "force":
-                        await _force_final_response(
-                            f"Progress stalled (score={ns.stagnation_score}) — forcing final response",
-                            guidance,
-                        )
-                        return
-
-                    if ns.hard_stop_guard and tool_calls:
-                        ns.hard_stop_recovery_used += 1
-
-                # Absolute ceiling
-                print(f"[{session_id}] Reached absolute max turns ({MAX_ABSOLUTE_TURNS})")
+                # Max turns ceiling
+                print(f"[{session_id}] Reached max turns ({MAX_TURNS})")
                 await _force_final_response(
-                    f"Absolute max turns ({MAX_ABSOLUTE_TURNS}) reached",
+                    f"Max turns ({MAX_TURNS}) reached",
                     "I've reached the maximum number of research turns. Here's what I found.",
                 )
 

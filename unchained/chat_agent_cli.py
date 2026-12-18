@@ -58,15 +58,68 @@ from conversation_transcript import (  # noqa: E402
     has_supported_session_schema,
     validate_visible_transcript,
 )
-from nudge import (
-    NudgeState,
-    _is_base64_png_blob,
-    _extract_domain,
-    _tool_progress_sig,
-    _summarize_structured_tool_result,
-    _extract_tool_result_text,
-    LOOP_SHORT_CIRCUIT_REPEAT_THRESHOLD,
-)
+def _is_base64_png_blob(value: str) -> bool:
+    """Heuristic check for screenshot payloads (base64-encoded PNG or JPEG)."""
+    if not isinstance(value, str) or len(value) < 64:
+        return False
+    return value.startswith("iVBOR") or value.startswith("/9j/")
+
+
+def _safe_label(value: object) -> str:
+    """Coerce an arbitrary result-field value to a display string safely."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    return str(value).strip()
+
+
+def _summarize_structured_tool_result(content: object) -> str:
+    """Build a short, non-empty summary from a structured tool-result body."""
+    if not isinstance(content, list) or not content:
+        return ""
+    items = [item for item in content if isinstance(item, dict)]
+    if not items:
+        return ""
+    search_items = [item for item in items if item.get("type") == "web_search_result"]
+    if search_items:
+        titles = [
+            _safe_label(item.get("title") or item.get("url"))
+            for item in search_items
+        ]
+        titles = [t for t in titles if t][:5]
+        summary = f"Found {len(search_items)} result"
+        summary += "s" if len(search_items) != 1 else ""
+        if titles:
+            summary += ": " + ", ".join(titles)
+        return summary[:3000]
+    generic = []
+    for item in items[:5]:
+        label = _safe_label(item.get("title") or item.get("name") or item.get("url"))
+        if label:
+            generic.append(label)
+    if generic:
+        return "Results: " + ", ".join(generic)[:3000]
+    return "completed"
+
+
+def _extract_tool_result_text(content: object) -> str:
+    """Return display text for a tool-result ``content`` payload."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        text = " ".join(
+            _safe_label(b.get("text", ""))
+            for b in content
+            if isinstance(b, dict) and b.get("type") == "text"
+        ).strip()
+        if text:
+            return text
+        return _summarize_structured_tool_result(content)
+    return ""
+
 
 # File logging — writes to ~/.unchained/agent.log
 _log_dir = os.environ.get("UNCHAINED_DATA_DIR", os.path.expanduser("~/.unchained"))
@@ -2473,15 +2526,6 @@ async def handle_message_claude(
     # Stream events from claude -p
     response = ""
     turn = 0
-    nudge_state = NudgeState()
-    # Track pending tool calls from the current assistant turn
-    pending_tool_calls: list[dict] = []
-    # Track per-turn state for stagnation
-    turn_step_sigs: list[str] = []
-    turn_find_queries: list[str] = []
-    turn_had_navigation = False
-    turn_had_interaction = False
-    turn_domain_switch = False
 
     async for raw_line in proc.stdout:
         line = raw_line.decode().strip()
@@ -2495,139 +2539,11 @@ async def handle_message_claude(
         etype = event.get("type", "")
 
         if etype == "assistant":
-            # Finalize stagnation for the PREVIOUS turn before resetting
-            if turn_step_sigs:
-                prev_score = nudge_state.stagnation_score
-                nudge_state.update_stagnation(
-                    turn_step_sigs, turn_find_queries,
-                    turn_had_navigation, turn_domain_switch,
-                    turn_had_interaction,
-                )
-
-                # --- progress_critic intervention ---
-                should_emit, feedback = nudge_state.run_intervention(turn)
-                if feedback:
-                    log.info(
-                        "[%s] ProgressCritic: emit=%s sev=%s intervene=%s reasons=%s tool_log=%d",
-                        sid, should_emit,
-                        getattr(feedback, "severity", "?"),
-                        getattr(feedback, "should_intervene", "?"),
-                        getattr(feedback, "reason_codes", [])[:3],
-                        len(nudge_state.live_tool_log),
-                    )
-                elif turn >= 4 and turn % 5 == 0:
-                    # Periodic debug: why no feedback?
-                    from nudge import intervention_runtime_available as _ira
-                    log.info(
-                        "[%s] ProgressCritic: no feedback (runtime=%s, tool_log=%d)",
-                        sid, _ira(), len(nudge_state.live_tool_log),
-                    )
-                if should_emit and feedback:
-                    severity = getattr(feedback, "severity", "nudge")
-                    prompt = (getattr(feedback, "feedback_prompt", "") or "").strip()
-                    reasons = getattr(feedback, "reason_codes", [])[:3]
-                    nudge_state.intervention_events += 1
-                    nudge_state.last_intervention_model_turn = turn
-                    log.info(
-                        "[%s] Intervention %s (reasons=%s, turn=%d, stag=%d)",
-                        sid, severity, ",".join(reasons), turn,
-                        nudge_state.stagnation_score,
-                    )
-                    # Emit intervention card to UI
-                    await emit({
-                        "type": "tool_start",
-                        "name": "intervention", "input": severity,
-                    })
-                    await emit({
-                        "type": "tool_result",
-                        "name": "intervention",
-                        "data": (prompt or f"Intervention: {severity}")[:1500],
-                        "is_screenshot": False,
-                    })
-                    # Decay stagnation after nudge
-                    nudge_state.apply_nudge_decay()
-
-                    if severity == "hard_stop":
-                        # Terminate on hard_stop
-                        proc.terminate()
-                        stop_msg = prompt or (
-                            "I kept browsing but stopped making meaningful progress. "
-                            "Please try a different approach or rephrase the request."
-                        )
-                        await emit({"type": "text", "data": stop_msg})
-                        await emit({"type": "done"})
-                        return
-                    elif severity == "nudge":
-                        nudge_state.apply_nudge_reset()
-
-                # --- stagnation-based stall check (fallback) ---
-                log.info(
-                    "[%s] Nudge: turn=%d stag=%d (was %d) strikes=%d loops=%d nav=%s",
-                    sid, turn, nudge_state.stagnation_score, prev_score,
-                    nudge_state.stall_force_strikes, nudge_state.loop_events,
-                    turn_had_navigation or turn_domain_switch,
-                )
-                action, guidance = nudge_state.check_stall_threshold()
-                if action == "guidance":
-                    log.info("[%s] Nudge: guidance issued (score=%d, strikes=%d)",
-                             sid, nudge_state.stagnation_score, nudge_state.stall_force_strikes)
-                if action == "force":
-                    log.info(
-                        "[%s] Progress stalled (score=%d) — terminating subprocess",
-                        sid, nudge_state.stagnation_score,
-                    )
-                    proc.terminate()
-                    stall_msg = (
-                        "I kept browsing but stopped making meaningful progress. "
-                        "Please try a different approach or rephrase the request."
-                    )
-                    await emit({
-                        "type": "tool_start",
-                        "name": "intervention", "input": "progress stalled",
-                    })
-                    await emit({
-                        "type": "tool_result",
-                        "name": "intervention", "data": stall_msg,
-                        "is_screenshot": False,
-                    })
-                    await emit({"type": "text", "data": stall_msg})
-                    await emit({"type": "done"})
-                    return
-
-            # New assistant turn — reset per-turn tracking
-            pending_tool_calls = []
-            turn_step_sigs = []
-            turn_find_queries = []
-            turn_had_navigation = False
-            turn_had_interaction = False
-            turn_domain_switch = False
-
             msg = event.get("message", {})
             for block in msg.get("content", []):
                 if block.get("type") == "tool_use":
                     tool_input = block.get("input", {})
                     block_name = block.get("name", "")
-                    # Track pending tool call for nudge
-                    pending_tool_calls.append({
-                        "name": block_name,
-                        "input": tool_input,
-                    })
-                    # Track navigation/interaction for stagnation
-                    if block_name == "Bash":
-                        cmd_str = tool_input.get("command", "")
-                        if "navigate" in cmd_str:
-                            turn_had_navigation = True
-                            # Try to extract URL for domain tracking
-                            parts = cmd_str.split("navigate", 1)
-                            if len(parts) > 1:
-                                url_part = parts[1].strip().split()[0] if parts[1].strip() else ""
-                                domain = _extract_domain(url_part)
-                                if domain:
-                                    if nudge_state.recent_domains and domain != nudge_state.recent_domains[-1]:
-                                        turn_domain_switch = True
-                                    nudge_state.recent_domains.append(domain)
-                        elif any(k in cmd_str for k in ("click ", "type ", "press_enter", "submit_form")):
-                            turn_had_interaction = True
                     # Detect tool type and extract display info
                     if block_name == "Bash":
                         cmd_str = tool_input.get("command", "")
@@ -2656,80 +2572,17 @@ async def handle_message_claude(
                         "input": display,
                     })
 
-            # Loop detection on tool call signatures
-            if pending_tool_calls:
-                sig = json.dumps([
-                    {"name": tc["name"], "args": json.dumps(tc["input"], sort_keys=True)}
-                    for tc in pending_tool_calls
-                ], sort_keys=True)
-                loop_detected, loop_nudge, _ = nudge_state.check_loop(sig)
-                if nudge_state.repeated_count > 0:
-                    log.info("[%s] Nudge: repeat=%d (threshold=%d)",
-                             sid, nudge_state.repeated_count, LOOP_SHORT_CIRCUIT_REPEAT_THRESHOLD)
-                if loop_detected:
-                    log.info("[%s] Loop detected — terminating subprocess", sid)
-                    proc.terminate()
-                    nudge_msg = (
-                        "I got stuck repeating the same actions without making progress. "
-                        "Please try rephrasing your request or asking me to take a different approach."
-                    )
-                    await emit({
-                        "type": "tool_start",
-                        "name": "intervention", "input": "loop detected",
-                    })
-                    await emit({
-                        "type": "tool_result",
-                        "name": "intervention", "data": nudge_msg,
-                        "is_screenshot": False,
-                    })
-                    await emit({"type": "text", "data": nudge_msg})
-                    await emit({"type": "done"})
-                    return
-
         elif etype == "user":
             # Tool result — check both Bash stdout and content blocks.
             # A completed tool call must always emit a tool_result event so the
             # UI action step leaves its "running" state. Emission is driven by
             # the presence of a result block, NOT by whether we extracted
             # displayable text (structured results like WebSearch carry none).
-            tracked_first_result = False
-
-            async def _track_and_emit(text, *, is_error=False, visible=True):
-                nonlocal tracked_first_result
-                await _emit_cli_tool_result(
-                    emit, text, is_error=is_error, visible=visible
-                )
-                # Stagnation tracking mirrors the original behavior: record once
-                # per user message against the last pending tool call (the Bash
-                # branch carries navigation/find context of interest).
-                if not tracked_first_result and pending_tool_calls:
-                    tracked_first_result = True
-                    last_tc = pending_tool_calls[-1]
-                    turn_step_sigs.append(
-                        _tool_progress_sig(last_tc["name"], last_tc["input"], text[:1500])
-                    )
-                    if last_tc["name"] == "Bash":
-                        cmd_str = last_tc["input"].get("command", "")
-                        if "--text --find" in cmd_str:
-                            parts = cmd_str.split("--text --find", 1)
-                            if len(parts) > 1:
-                                query = parts[1].strip().split('"')[0].strip().lower()
-                                if not query and len(parts[1].strip()) > 0:
-                                    query = parts[1].strip().split()[0].lower()
-                                if query:
-                                    turn_find_queries.append(query)
-                    nudge_state.live_tool_log.append({
-                        "turn": turn,
-                        "tool": last_tc["name"],
-                        "args": last_tc["input"],
-                        "output_preview": text[:3000],
-                    })
-
             tool_result = event.get("tool_use_result", {})
             if isinstance(tool_result, str) and tool_result:
-                await _track_and_emit(tool_result)
+                await _emit_cli_tool_result(emit, tool_result)
             elif isinstance(tool_result, dict) and tool_result.get("stdout"):
-                await _track_and_emit(tool_result.get("stdout", ""))
+                await _emit_cli_tool_result(emit, tool_result.get("stdout", ""))
             else:
                 # WebFetch/WebSearch/other tools return content blocks. Emit one
                 # completion per tool_result block so parallel results in a
@@ -2741,7 +2594,9 @@ async def handle_message_claude(
                     content = block.get("content", "")
                     text = _extract_tool_result_text(content)
                     is_error = bool(block.get("is_error"))
-                    await _track_and_emit(text, is_error=is_error, visible=bool(text))
+                    await _emit_cli_tool_result(
+                        emit, text, is_error=is_error, visible=bool(text)
+                    )
 
         elif etype == "result":
             response = event.get("result", "")
