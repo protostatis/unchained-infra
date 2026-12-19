@@ -124,6 +124,17 @@ MAX_TURNS = 50                # Base cap per user message
 EXTENSION_BLOCK = 25          # Extra turns granted per healthy extension
 MAX_ABSOLUTE_TURNS = 200      # Hard ceiling (never exceed)
 
+# Output budget for one hosted provider call. DeepSeek thinking mode spends
+# completion tokens on reasoning_content before emitting answer text, so the
+# generic 4096 cap can be consumed entirely by thinking and finish the turn
+# with empty content (finish_reason="length"). Give direct DeepSeek calls a
+# larger budget; other providers keep the historical default.
+HOSTED_MAX_OUTPUT_TOKENS = int(os.environ.get("HOSTED_MAX_OUTPUT_TOKENS", "4096"))
+HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS = int(
+    os.environ.get("HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS", "16384")
+)
+MAX_FINAL_CONTINUATIONS = 2   # Extra calls to finish a length-truncated answer
+
 # Session persistence: store messages in relay_data volume so history
 # survives container restarts.
 SESSION_DIR = os.environ.get(
@@ -212,6 +223,11 @@ _TERMINAL_RESPONSE_RETRY_PROMPT = (
     "FINAL RETRY — output plain user-facing text only. No tools, XML, DSML, "
     "JSON tool calls, or internal reasoning markers. Give a concise, truthful "
     "status of the work completed so far and any remaining limitation."
+)
+_FINAL_CONTINUATION_PROMPT = (
+    "Your previous answer was cut off by the output-token limit. Continue it "
+    "from exactly where it stopped. Do not repeat anything already written and "
+    "do not start over."
 )
 _TERMINAL_FALLBACK = (
     "The run stopped before I could produce a reliable final summary. "
@@ -2462,17 +2478,69 @@ class TrialAgent:
 
                     # No tool calls → final answer
                     if not tool_calls:
-                        text = message.get("content") or ""
+                        content = message.get("content") or ""
+                        reasoning_len = len(
+                            message.get("reasoning_content")
+                            or message.get("reasoning")
+                            or ""
+                        )
+                        # A length-truncated answer is not a completed response:
+                        # DeepSeek thinking can consume the whole output budget
+                        # before any user-facing text. Ask for the remainder
+                        # instead of shipping an empty placeholder or half a
+                        # sentence.
+                        continuations = 0
+                        while (
+                            finish_reason == "length"
+                            and continuations < MAX_FINAL_CONTINUATIONS
+                        ):
+                            continuations += 1
+                            print(
+                                f"[{session_id}] Final answer truncated by output "
+                                f"limit (turn {turn+1}, chars={len(content)}); "
+                                f"requesting continuation {continuations}/"
+                                f"{MAX_FINAL_CONTINUATIONS}"
+                            )
+                            continuation_messages = list(messages)
+                            continuation_messages.append(
+                                {"role": "user", "content": _FINAL_CONTINUATION_PROMPT}
+                            )
+                            try:
+                                cont_response = await self._call_openrouter(
+                                    client,
+                                    continuation_messages,
+                                    model,
+                                    tool_choice="none",
+                                    session_id=session_id,
+                                    user_id=user_id,
+                                    checkpoint_identities=checkpoint_identities,
+                                )
+                            except Exception as cont_error:
+                                print(
+                                    f"[{session_id}] Continuation "
+                                    f"{continuations} failed: {cont_error}"
+                                )
+                                break
+                            cont_choice = cont_response["choices"][0]
+                            cont_message = cont_choice["message"]
+                            finish_reason = cont_choice.get("finish_reason", "")
+                            piece = cont_message.get("content") or ""
+                            content += piece
+                            # Keep the accumulated answer on the assistant
+                            # message so a second continuation request sees
+                            # everything produced so far.
+                            if content:
+                                message["content"] = content
                         text = await self._sanitize_user_output(
                             client,
                             model,
-                            text,
+                            content,
                             session_id=session_id,
                         )
                         print(f"[{session_id}] Final turn {turn+1}: "
                               f"finish={finish_reason!r} "
-                              f"content={repr((message.get('content') or '')[:80])} "
-                              f"reasoning_len={len(message.get('reasoning') or '')}")
+                              f"content={repr(content[:80])} "
+                              f"reasoning_len={reasoning_len}")
                         if not text:
                             # Model returned nothing — warn in logs, show placeholder
                             print(f"[{session_id}] WARNING: empty final content (finish={finish_reason!r})")
@@ -2769,10 +2837,15 @@ class TrialAgent:
                 f"[{session_id}] Repaired {repaired} tool-call block entries "
                 "before the provider call"
             )
+        max_output_tokens = (
+            HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS
+            if provider == "deepseek"
+            else HOSTED_MAX_OUTPUT_TOKENS
+        )
         body: dict = {
             "model": effective_model,
             "messages": messages,
-            "max_tokens": 4096,
+            "max_tokens": max_output_tokens,
             "temperature": 0.2,
         }
         if provider == "deepseek":

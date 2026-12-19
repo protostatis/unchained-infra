@@ -17,11 +17,14 @@ import httpx
 from conversation_transcript import SESSION_SCHEMA_VERSION
 from context_compact import BrowserCheckpointIdentity
 from chat_agent_openrouter import (
+    HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS,
     HOSTED_MAX_INTERNAL_CONTEXT_CHARS,
+    HOSTED_MAX_OUTPUT_TOKENS,
     HOSTED_MAX_SESSION_MESSAGES,
     BrowserCheckpointState,
     ToolExecutionTrace,
     TrialAgent,
+    _FINAL_CONTINUATION_PROMPT,
     _hosted_user_error,
     _load_hosted_internal_context_configuration,
     _openrouter_user_error,
@@ -571,6 +574,204 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
         first, second = execute_tool.await_args_list
         self.assertFalse(first.kwargs["bring_to_front"])
         self.assertFalse(second.kwargs["bring_to_front"])
+
+    async def test_hosted_deepseek_call_uses_larger_output_budget(self):
+        captured_bodies: list[dict] = []
+
+        async def provider(_client, body, _model, _session_id="", **_kwargs):
+            captured_bodies.append(dict(body))
+            return {
+                "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                "usage": {
+                    "prompt_tokens": 1,
+                    "prompt_cache_hit_tokens": 0,
+                    "prompt_cache_miss_tokens": 1,
+                    "completion_tokens": 1,
+                    "total_tokens": 2,
+                },
+            }
+
+        credit_client = SimpleNamespace(aclose=AsyncMock())
+        with (
+            patch("chat_agent_openrouter.httpx.AsyncClient", return_value=credit_client),
+            patch.object(
+                self.agent,
+                "_credit_reserve",
+                new=AsyncMock(return_value={"call_id": "call-test"}),
+            ),
+            patch.object(
+                self.agent,
+                "_credit_mark_submitted",
+                new=AsyncMock(return_value={"status": "submitted"}),
+            ),
+            patch.object(
+                self.agent,
+                "_credit_settle",
+                new=AsyncMock(return_value={"status": "settled"}),
+            ),
+            patch.object(self.agent, "_credit_release", new=AsyncMock()),
+            patch.object(self.agent, "_do_openrouter_call", side_effect=provider),
+            patch.object(self.agent, "_emit_openrouter_usage_event", new=AsyncMock()),
+        ):
+            await self.agent._call_openrouter(
+                SimpleNamespace(),
+                [{"role": "user", "content": "hello"}],
+                model="deepseek-v4-flash",
+                session_id="s-test",
+            )
+            await self.agent._call_openrouter(
+                SimpleNamespace(),
+                [{"role": "user", "content": "hello"}],
+                model="google/gemini-3.1-flash-lite",
+                session_id="s-test",
+            )
+
+        self.assertEqual(
+            captured_bodies[0]["max_tokens"], HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS
+        )
+        self.assertEqual(captured_bodies[0]["thinking"], {"type": "enabled"})
+        self.assertEqual(captured_bodies[1]["max_tokens"], HOSTED_MAX_OUTPUT_TOKENS)
+
+    async def test_hosted_length_truncated_answer_is_continued(self):
+        sid = "s-continuation"
+        self.agent.sessions[sid] = []
+        self.agent._session_billing_runs[sid] = "run-continuation"
+        truncated_response = {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": "",
+                    "reasoning_content": "thinking...",
+                },
+                "finish_reason": "length",
+            }],
+        }
+        continued_response = {
+            "choices": [{
+                "message": {"role": "assistant", "content": "Part one"},
+                "finish_reason": "length",
+            }],
+        }
+        final_response = {
+            "choices": [{
+                "message": {"role": "assistant", "content": " plus two."},
+                "finish_reason": "stop",
+            }],
+        }
+        calls: list[tuple[list, dict]] = []
+
+        async def call_model(_client, messages, _model, **kwargs):
+            calls.append((
+                json.loads(json.dumps(messages, default=str)),
+                kwargs,
+            ))
+            return [truncated_response, continued_response, final_response][len(calls) - 1]
+
+        async def sanitize(_client, _model, text, **_kwargs):
+            return text
+
+        sent: list[dict] = []
+
+        async def send(_sid, payload):
+            sent.append(payload)
+
+        with (
+            patch.object(
+                self.agent, "_call_openrouter", new=AsyncMock(side_effect=call_model)
+            ),
+            patch.object(
+                self.agent, "_sanitize_user_output", new=AsyncMock(side_effect=sanitize)
+            ),
+            patch.object(self.agent, "_send", new=AsyncMock(side_effect=send)),
+            patch.object(self.agent, "_save_session"),
+        ):
+            await self.agent._handle_message({
+                "session_id": sid,
+                "agent_id": "client-browser",
+                "tab_id": "tab-1",
+                "user_id": "u-continuation",
+                "message": "summarize",
+                "model": "deepseek-v4-flash",
+            })
+
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[1][1]["tool_choice"], "none")
+        second_continuation = calls[2][0]
+        self.assertEqual(
+            second_continuation[-2]["content"], "Part one"
+        )
+        self.assertEqual(
+            second_continuation[-1]["content"], _FINAL_CONTINUATION_PROMPT
+        )
+        self.assertEqual(
+            self.agent.sessions[sid][-1]["content"], "Part one plus two."
+        )
+        self.assertNotIn(
+            _FINAL_CONTINUATION_PROMPT,
+            [m.get("content") for m in self.agent.sessions[sid]],
+        )
+        texts = [p["data"] for p in sent if p.get("type") == "text"]
+        self.assertEqual(texts, ["Part one plus two."])
+
+    async def test_hosted_empty_length_continuation_uses_final_retry(self):
+        sid = "s-continuation-empty"
+        self.agent.sessions[sid] = []
+        self.agent._session_billing_runs[sid] = "run-continuation-empty"
+        truncated_response = {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": "",
+                    "reasoning_content": "thinking...",
+                },
+                "finish_reason": "length",
+            }],
+        }
+        final_response = {
+            "choices": [{
+                "message": {"role": "assistant", "content": "Recovered answer"},
+                "finish_reason": "stop",
+            }],
+        }
+        calls: list[tuple[list, dict]] = []
+
+        async def call_model(_client, messages, _model, **kwargs):
+            calls.append((messages, kwargs))
+            return truncated_response if len(calls) < 3 else final_response
+
+        async def sanitize(_client, _model, text, **_kwargs):
+            return text
+
+        sent: list[dict] = []
+
+        async def send(_sid, payload):
+            sent.append(payload)
+
+        with (
+            patch.object(
+                self.agent, "_call_openrouter", new=AsyncMock(side_effect=call_model)
+            ),
+            patch.object(
+                self.agent, "_sanitize_user_output", new=AsyncMock(side_effect=sanitize)
+            ),
+            patch.object(self.agent, "_send", new=AsyncMock(side_effect=send)),
+            patch.object(self.agent, "_save_session"),
+        ):
+            await self.agent._handle_message({
+                "session_id": sid,
+                "agent_id": "client-browser",
+                "tab_id": "tab-1",
+                "user_id": "u-continuation-empty",
+                "message": "summarize",
+                "model": "deepseek-v4-flash",
+            })
+
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(
+            self.agent.sessions[sid][-1]["content"], "Recovered answer"
+        )
+        texts = [p["data"] for p in sent if p.get("type") == "text"]
+        self.assertEqual(texts, ["Recovered answer"])
 
     async def test_hosted_turn_passes_captured_checkpoint_identity_to_next_call(self):
         sid = "s-checkpoint-sidecar"
