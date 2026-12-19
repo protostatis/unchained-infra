@@ -124,6 +124,34 @@ MAX_TURNS = 50                # Base cap per user message
 EXTENSION_BLOCK = 25          # Extra turns granted per healthy extension
 MAX_ABSOLUTE_TURNS = 200      # Hard ceiling (never exceed)
 
+
+def _env_int(name: str, default: int) -> int:
+    """Read an integer env var, falling back safely on malformed values."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        print(
+            f"[openrouter] WARNING: invalid {name}={raw!r}; using {default}",
+            file=sys.stderr,
+        )
+        return default
+
+
+# Output budget for one hosted provider call. DeepSeek thinking mode spends
+# completion tokens on reasoning_content before emitting answer text, so the
+# generic 4096 cap can be consumed entirely by thinking and finish the turn
+# with empty content (finish_reason="length"). Give direct DeepSeek calls a
+# larger budget; other providers keep the historical default.
+HOSTED_MAX_OUTPUT_TOKENS = _env_int("HOSTED_MAX_OUTPUT_TOKENS", 4096)
+HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS = _env_int(
+    "HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS", 16384
+)
+MAX_FINAL_CONTINUATIONS = 2   # Extra calls to finish a length-truncated answer
+MAX_FINAL_ANSWER_CHARS = 40_000  # Stop continuing once the answer is this large
+
 # Session persistence: store messages in relay_data volume so history
 # survives container restarts.
 SESSION_DIR = os.environ.get(
@@ -213,6 +241,37 @@ _TERMINAL_RESPONSE_RETRY_PROMPT = (
     "JSON tool calls, or internal reasoning markers. Give a concise, truthful "
     "status of the work completed so far and any remaining limitation."
 )
+_FINAL_CONTINUATION_PROMPT = (
+    "Your previous answer was cut off by the output-token limit. Continue it "
+    "from exactly where it stopped. Do not repeat anything already written and "
+    "do not start over."
+)
+
+
+def _join_continuation_piece(content: str, piece: str) -> str:
+    """Append a continuation piece, trimming a repeated word-boundary seam.
+
+    Models sometimes re-emit the trailing fragment when asked to continue.
+    Only trim the longest suffix/prefix overlap that starts at a word boundary
+    in ``content`` and ends at a word boundary in ``piece``; short intra-word
+    overlaps are left untouched to avoid corrupting legitimate text.
+    """
+    if not content or not piece:
+        return content + piece
+    max_overlap = min(len(content), len(piece), 400)
+    for overlap in range(max_overlap, 1, -1):
+        if content[-overlap:] != piece[:overlap]:
+            continue
+        starts_word = (
+            overlap == len(content) or not content[-overlap - 1].isalnum()
+        )
+        ends_word = overlap == len(piece) or not piece[overlap].isalnum()
+        if not (starts_word and ends_word):
+            continue
+        if not any(ch.isalnum() for ch in piece[:overlap]):
+            continue
+        return content + piece[overlap:]
+    return content + piece
 _TERMINAL_FALLBACK = (
     "The run stopped before I could produce a reliable final summary. "
     "Some of the requested work may be incomplete."
@@ -2462,17 +2521,77 @@ class TrialAgent:
 
                     # No tool calls → final answer
                     if not tool_calls:
-                        text = message.get("content") or ""
+                        content = message.get("content") or ""
+                        reasoning_len = len(
+                            message.get("reasoning_content")
+                            or message.get("reasoning")
+                            or ""
+                        )
+                        # A length-truncated answer is not a completed response:
+                        # DeepSeek thinking can consume the whole output budget
+                        # before any user-facing text. Ask for the remainder
+                        # instead of shipping an empty placeholder or half a
+                        # sentence.
+                        continuations = 0
+                        while (
+                            finish_reason == "length"
+                            and continuations < MAX_FINAL_CONTINUATIONS
+                            and len(content) < MAX_FINAL_ANSWER_CHARS
+                        ):
+                            continuations += 1
+                            print(
+                                f"[{session_id}] Final answer truncated by output "
+                                f"limit (turn {turn+1}, chars={len(content)}); "
+                                f"requesting continuation {continuations}/"
+                                f"{MAX_FINAL_CONTINUATIONS}"
+                            )
+                            continuation_messages = list(messages)
+                            continuation_messages.append(
+                                {"role": "user", "content": _FINAL_CONTINUATION_PROMPT}
+                            )
+                            try:
+                                cont_response = await self._call_openrouter(
+                                    client,
+                                    continuation_messages,
+                                    model,
+                                    tool_choice="none",
+                                    session_id=session_id,
+                                    user_id=user_id,
+                                    checkpoint_identities=checkpoint_identities,
+                                )
+                            except Exception as cont_error:
+                                print(
+                                    f"[{session_id}] Continuation "
+                                    f"{continuations} failed: {cont_error}"
+                                )
+                                break
+                            cont_choice = cont_response["choices"][0]
+                            cont_message = cont_choice["message"]
+                            finish_reason = cont_choice.get("finish_reason", "")
+                            piece = cont_message.get("content") or ""
+                            reasoning_len += len(
+                                cont_message.get("reasoning_content")
+                                or cont_message.get("reasoning")
+                                or ""
+                            )
+                            content = _join_continuation_piece(content, piece)
+                            # `message` is the assistant entry already shared
+                            # with `messages` (and thus persisted session
+                            # history). Updating its content in place keeps
+                            # both the second continuation request and the
+                            # saved transcript in sync with the accumulation.
+                            if content:
+                                message["content"] = content
                         text = await self._sanitize_user_output(
                             client,
                             model,
-                            text,
+                            content,
                             session_id=session_id,
                         )
                         print(f"[{session_id}] Final turn {turn+1}: "
                               f"finish={finish_reason!r} "
-                              f"content={repr((message.get('content') or '')[:80])} "
-                              f"reasoning_len={len(message.get('reasoning') or '')}")
+                              f"content={repr(content[:80])} "
+                              f"reasoning_len={reasoning_len}")
                         if not text:
                             # Model returned nothing — warn in logs, show placeholder
                             print(f"[{session_id}] WARNING: empty final content (finish={finish_reason!r})")
@@ -2769,10 +2888,15 @@ class TrialAgent:
                 f"[{session_id}] Repaired {repaired} tool-call block entries "
                 "before the provider call"
             )
+        max_output_tokens = (
+            HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS
+            if _is_deepseek_model(effective_model)
+            else HOSTED_MAX_OUTPUT_TOKENS
+        )
         body: dict = {
             "model": effective_model,
             "messages": messages,
-            "max_tokens": 4096,
+            "max_tokens": max_output_tokens,
             "temperature": 0.2,
         }
         if provider == "deepseek":
