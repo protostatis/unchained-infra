@@ -26,6 +26,8 @@ from chat_agent_openrouter import (
     ToolExecutionTrace,
     TrialAgent,
     _FINAL_CONTINUATION_PROMPT,
+    _env_int,
+    _join_continuation_piece,
     _hosted_user_error,
     _load_hosted_internal_context_configuration,
     _openrouter_user_error,
@@ -655,7 +657,7 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
         }
         final_response = {
             "choices": [{
-                "message": {"role": "assistant", "content": " plus two."},
+                "message": {"role": "assistant", "content": "one plus two."},
                 "finish_reason": "stop",
             }],
         }
@@ -822,6 +824,25 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.agent.sessions[sid][-1]["content"], oversized)
         texts = [p["data"] for p in sent if p.get("type") == "text"]
         self.assertEqual(texts, [oversized])
+
+    def test_continuation_join_trims_word_boundary_overlap_only(self):
+        self.assertEqual(
+            _join_continuation_piece("Part one", "one plus two."),
+            "Part one plus two.",
+        )
+        self.assertEqual(
+            _join_continuation_piece("Part one", " plus two."),
+            "Part one plus two.",
+        )
+        # Short intra-word overlaps must not be trimmed.
+        self.assertEqual(_join_continuation_piece("idea", "and"), "ideaand")
+        self.assertEqual(_join_continuation_piece("", "piece"), "piece")
+
+    def test_env_int_falls_back_on_invalid_value(self):
+        with patch.dict(os.environ, {"HOSTED_TEST_INT": "not-a-number"}):
+            self.assertEqual(_env_int("HOSTED_TEST_INT", 42), 42)
+        with patch.dict(os.environ, {"HOSTED_TEST_INT": " 7 "}):
+            self.assertEqual(_env_int("HOSTED_TEST_INT", 42), 7)
 
     async def test_hosted_turn_passes_captured_checkpoint_identity_to_next_call(self):
         sid = "s-checkpoint-sidecar"

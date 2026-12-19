@@ -124,14 +124,30 @@ MAX_TURNS = 50                # Base cap per user message
 EXTENSION_BLOCK = 25          # Extra turns granted per healthy extension
 MAX_ABSOLUTE_TURNS = 200      # Hard ceiling (never exceed)
 
+
+def _env_int(name: str, default: int) -> int:
+    """Read an integer env var, falling back safely on malformed values."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        print(
+            f"[openrouter] WARNING: invalid {name}={raw!r}; using {default}",
+            file=sys.stderr,
+        )
+        return default
+
+
 # Output budget for one hosted provider call. DeepSeek thinking mode spends
 # completion tokens on reasoning_content before emitting answer text, so the
 # generic 4096 cap can be consumed entirely by thinking and finish the turn
 # with empty content (finish_reason="length"). Give direct DeepSeek calls a
 # larger budget; other providers keep the historical default.
-HOSTED_MAX_OUTPUT_TOKENS = int(os.environ.get("HOSTED_MAX_OUTPUT_TOKENS", "4096"))
-HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS = int(
-    os.environ.get("HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS", "16384")
+HOSTED_MAX_OUTPUT_TOKENS = _env_int("HOSTED_MAX_OUTPUT_TOKENS", 4096)
+HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS = _env_int(
+    "HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS", 16384
 )
 MAX_FINAL_CONTINUATIONS = 2   # Extra calls to finish a length-truncated answer
 MAX_FINAL_ANSWER_CHARS = 40_000  # Stop continuing once the answer is this large
@@ -230,6 +246,32 @@ _FINAL_CONTINUATION_PROMPT = (
     "from exactly where it stopped. Do not repeat anything already written and "
     "do not start over."
 )
+
+
+def _join_continuation_piece(content: str, piece: str) -> str:
+    """Append a continuation piece, trimming a repeated word-boundary seam.
+
+    Models sometimes re-emit the trailing fragment when asked to continue.
+    Only trim the longest suffix/prefix overlap that starts at a word boundary
+    in ``content`` and ends at a word boundary in ``piece``; short intra-word
+    overlaps are left untouched to avoid corrupting legitimate text.
+    """
+    if not content or not piece:
+        return content + piece
+    max_overlap = min(len(content), len(piece), 400)
+    for overlap in range(max_overlap, 1, -1):
+        if content[-overlap:] != piece[:overlap]:
+            continue
+        starts_word = (
+            overlap == len(content) or not content[-overlap - 1].isalnum()
+        )
+        ends_word = overlap == len(piece) or not piece[overlap].isalnum()
+        if not (starts_word and ends_word):
+            continue
+        if not any(ch.isalnum() for ch in piece[:overlap]):
+            continue
+        return content + piece[overlap:]
+    return content + piece
 _TERMINAL_FALLBACK = (
     "The run stopped before I could produce a reliable final summary. "
     "Some of the requested work may be incomplete."
@@ -2527,7 +2569,12 @@ class TrialAgent:
                             cont_message = cont_choice["message"]
                             finish_reason = cont_choice.get("finish_reason", "")
                             piece = cont_message.get("content") or ""
-                            content += piece
+                            reasoning_len += len(
+                                cont_message.get("reasoning_content")
+                                or cont_message.get("reasoning")
+                                or ""
+                            )
+                            content = _join_continuation_piece(content, piece)
                             # `message` is the assistant entry already shared
                             # with `messages` (and thus persisted session
                             # history). Updating its content in place keeps
@@ -2843,7 +2890,7 @@ class TrialAgent:
             )
         max_output_tokens = (
             HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS
-            if provider == "deepseek"
+            if _is_deepseek_model(effective_model)
             else HOSTED_MAX_OUTPUT_TOKENS
         )
         body: dict = {
