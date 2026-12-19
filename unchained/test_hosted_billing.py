@@ -21,6 +21,7 @@ from chat_agent_openrouter import (
     HOSTED_MAX_INTERNAL_CONTEXT_CHARS,
     HOSTED_MAX_OUTPUT_TOKENS,
     HOSTED_MAX_SESSION_MESSAGES,
+    MAX_FINAL_ANSWER_CHARS,
     BrowserCheckpointState,
     ToolExecutionTrace,
     TrialAgent,
@@ -772,6 +773,55 @@ class HostedBillingBoundaryTests(unittest.IsolatedAsyncioTestCase):
         )
         texts = [p["data"] for p in sent if p.get("type") == "text"]
         self.assertEqual(texts, ["Recovered answer"])
+
+    async def test_hosted_oversized_answer_skips_continuation(self):
+        sid = "s-continuation-cap"
+        self.agent.sessions[sid] = []
+        self.agent._session_billing_runs[sid] = "run-continuation-cap"
+        oversized = "x" * (MAX_FINAL_ANSWER_CHARS + 1)
+        response = {
+            "choices": [{
+                "message": {"role": "assistant", "content": oversized},
+                "finish_reason": "length",
+            }],
+        }
+        calls: list[tuple[list, dict]] = []
+
+        async def call_model(_client, messages, _model, **kwargs):
+            calls.append((messages, kwargs))
+            return response
+
+        async def sanitize(_client, _model, text, **_kwargs):
+            return text
+
+        sent: list[dict] = []
+
+        async def send(_sid, payload):
+            sent.append(payload)
+
+        with (
+            patch.object(
+                self.agent, "_call_openrouter", new=AsyncMock(side_effect=call_model)
+            ),
+            patch.object(
+                self.agent, "_sanitize_user_output", new=AsyncMock(side_effect=sanitize)
+            ),
+            patch.object(self.agent, "_send", new=AsyncMock(side_effect=send)),
+            patch.object(self.agent, "_save_session"),
+        ):
+            await self.agent._handle_message({
+                "session_id": sid,
+                "agent_id": "client-browser",
+                "tab_id": "tab-1",
+                "user_id": "u-continuation-cap",
+                "message": "summarize",
+                "model": "deepseek-v4-flash",
+            })
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.agent.sessions[sid][-1]["content"], oversized)
+        texts = [p["data"] for p in sent if p.get("type") == "text"]
+        self.assertEqual(texts, [oversized])
 
     async def test_hosted_turn_passes_captured_checkpoint_identity_to_next_call(self):
         sid = "s-checkpoint-sidecar"

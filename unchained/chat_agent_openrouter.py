@@ -134,6 +134,7 @@ HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS = int(
     os.environ.get("HOSTED_DEEPSEEK_MAX_OUTPUT_TOKENS", "16384")
 )
 MAX_FINAL_CONTINUATIONS = 2   # Extra calls to finish a length-truncated answer
+MAX_FINAL_ANSWER_CHARS = 40_000  # Stop continuing once the answer is this large
 
 # Session persistence: store messages in relay_data volume so history
 # survives container restarts.
@@ -2493,6 +2494,7 @@ class TrialAgent:
                         while (
                             finish_reason == "length"
                             and continuations < MAX_FINAL_CONTINUATIONS
+                            and len(content) < MAX_FINAL_ANSWER_CHARS
                         ):
                             continuations += 1
                             print(
@@ -2526,9 +2528,11 @@ class TrialAgent:
                             finish_reason = cont_choice.get("finish_reason", "")
                             piece = cont_message.get("content") or ""
                             content += piece
-                            # Keep the accumulated answer on the assistant
-                            # message so a second continuation request sees
-                            # everything produced so far.
+                            # `message` is the assistant entry already shared
+                            # with `messages` (and thus persisted session
+                            # history). Updating its content in place keeps
+                            # both the second continuation request and the
+                            # saved transcript in sync with the accumulation.
                             if content:
                                 message["content"] = content
                         text = await self._sanitize_user_output(
