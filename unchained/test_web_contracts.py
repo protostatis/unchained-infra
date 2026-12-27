@@ -652,6 +652,63 @@ class TestWebTemplateContracts(unittest.TestCase):
         self.assertIn("cta.dataset.analyticsCta='landing_preview_'+s.id", web.LANDING_HTML)
         self.assertNotIn("landing_job_", web.LANDING_HTML)
 
+    def test_trial_initial_offline_and_reconnection(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js required for setup state transitions")
+        html = web.TRIAL_CHAT_HTML
+        start = html.index("function maybeAutoOpenInstallModal(")
+        end = html.index("async function syncTrialSlotStateFromServer", start)
+        installer = web.INSTALL_ONBOARD_HTML
+        runtime = html[start:end] + installer[
+            installer.index("function toggleTrialInstaller("):installer.index("function updateInstallAgentStatusUI(")
+        ] + """
+const assert = require('node:assert/strict');
+const nodes = {};
+function element(id) {
+  return nodes[id] ||= {style:{}, dataset:{}, contains:()=>false,focus(){},
+    getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v}};
+}
+const document = {getElementById:element, querySelector:element};
+let lastLocalSetupReady=false, bridgeFailures=0, installModalDismissed=false,
+    installModalAutoShown=false, opens=0;
+function openInstallModal(){ opens++; element('install-modal').style.display='flex'; }
+function hideInstallModal(){ element('install-modal').style.display='none'; }
+function updateSendAvailability(){}
+function updateStatusPill(){}
+function trialInstallCommandLabel(){return 'Get terminal command';}
+function check(online, ready, count) {
+  updateAgentStatusUI({bridge_connected:online,chat_connected:false});
+  assert.equal(lastLocalSetupReady,ready);
+  assert.equal(opens,count);
+}
+updateAgentStatusUI({bridge_connected:false,chat_connected:true});
+assert.equal(nodes['download-banner'].style.display,'flex');
+assert.equal(lastLocalSetupReady,false);
+assert.equal(opens,0);
+bridgeFailures=0;
+check(false,false,1);
+check(false,false,1);
+check(true,true,1);
+check(false,true,1);
+check(false,false,2);
+for (const connected of [false,true,false]) {
+  renderTrialConnection(connected);
+  assert.equal(nodes['install-controls'].hidden,connected);
+  assert.equal(nodes['trial-ready'].hidden,!connected);
+}
+// A browser connected elsewhere must not prevent installing here.
+renderTrialConnection(true);
+toggleTrialInstaller();
+renderTrialConnection(true);
+assert.equal(nodes['install-controls'].hidden,false);
+assert.equal(nodes['trial-install-here']['aria-expanded'],'true');
+toggleTrialInstaller();
+assert.equal(nodes['install-controls'].hidden,true);
+"""
+        result = subprocess.run([node, "-e", runtime], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_landing_reaches_the_desktop_app(self):
         # The landing page used to offer no way to install anything: every CTA pointed at
         # /trial, /first-look or /mcp. Download now opens the app's own page.
@@ -898,7 +955,8 @@ class TestWebTemplateContracts(unittest.TestCase):
             request = SimpleNamespace(
                 query=query, cookies=cookies, path="/", method="GET"
             )
-            with patch.object(web, "_track_page_view") as track_page_view:
+            with patch.object(web, "_track_page_view") as track_page_view, \
+                    patch.object(web, "_DESKTOP_BETA_ENABLED", False):
                 response = await web.handle_index(request)
             page_id = track_page_view.call_args.kwargs['page_view_id']
             self.assertRegex(page_id, r'^dp-[0-9a-f]{24}$')
@@ -906,7 +964,8 @@ class TestWebTemplateContracts(unittest.TestCase):
                 request, landing_variant=expected_marker, page_view_id=page_id
             )
             expected_html = web.inject_google_client_id(
-                expected_template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL),
+                expected_template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL)
+                .replace("__LANDING_DESKTOP_AVAILABLE__", "no"),
                 web.GOOGLE_CLIENT_ID,
             )
             self.assertIn(f'data-uc-view="{page_id}"', response.text)

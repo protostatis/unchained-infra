@@ -238,6 +238,46 @@ class DesktopPageTests(unittest.IsolatedAsyncioTestCase):
 
 
 class InstallPageMarkupTests(unittest.TestCase):
+    def test_trial_connection_targets_exist(self):
+        from web_app.templates import INSTALL_ONBOARD_HTML as html
+
+        hero = html.split('<section class="hero">', 1)[1].split('</section>', 1)[0]
+        for marker in ('class="kicker"', '<h1>', 'id="hero-sub"', 'id="hero-meta"'):
+            self.assertIn(marker, hero)
+        panel = html.split('id="ready-panel">', 1)[1].split('</section>', 1)[0]
+        self.assertIn('class="card-lede"', panel)
+        for target in ("install-controls", "trial-ready", "trial-install-here", "install-agentstatus",
+                       "install-bridgestatus", "install-runtime-status", "agree-box"):
+            self.assertEqual(panel.count(f'id="{target}"'), 1)
+
+    def test_landing_only_promotes_a_shipped_build(self):
+        request = SimpleNamespace(query={"ui": "v4"}, cookies={}, path="/", method="GET")
+        for enabled, artifact, expected in (
+            (True, None, "no"), (False, Path("app.dmg"), "no"), (True, Path("app.dmg"), "yes")
+        ):
+            with self.subTest(enabled=enabled, artifact=artifact), \
+                    patch.object(web, "_track_page_view"), \
+                    patch.object(web, "_DESKTOP_BETA_ENABLED", enabled), \
+                    patch.object(web, "_desktop_installer_path", return_value=artifact):
+                response = asyncio.run(web.handle_index(request))
+                self.assertIn(f'id="start" data-desktop="{expected}"', response.text)
+
+    def test_guided_installs_keep_the_agent_after_sign_in(self):
+        for setup in ("trial", "agent", "unknown"):
+            request = SimpleNamespace(query={"setup": setup}, headers={}, cookies={})
+            with self.subTest(setup=setup), patch.object(pages, "_core", return_value=web), \
+                    patch.object(web, "_track_page_view"), \
+                    patch.object(web, "_DESKTOP_BETA_ENABLED", True), \
+                    patch.object(web, "_desktop_installer_path", return_value=Path("app.dmg")):
+                html = asyncio.run(pages.handle_install_page(request)).text
+                if setup == "unknown":
+                    self.assertIn("const DESKTOP_BETA = true;", html)
+                    self.assertIn("const INSTALL_RETURN_PATH = '/install';", html)
+                else:
+                    self.assertIn("const DESKTOP_BETA = false;", html)
+                    self.assertIn(f"const INSTALL_RETURN_PATH = '/install?setup={setup}';", html)
+                    self.assertIn(f'/local?next=%2Finstall%3Fsetup%3D{setup}', html)
+
     def test_the_card_is_present_but_hidden_and_gated(self):
         from web_app.templates import INSTALL_ONBOARD_HTML as html
 

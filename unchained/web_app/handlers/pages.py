@@ -289,10 +289,16 @@ async def handle_install_page(request: web.Request) -> web.Response:
     """Serve the one-click installer onboarding page."""
     core = _core()
     core._track_page_view(request)
-    acquisition = core._analytics_acquisition_meta(request)
+    return_params = dict(core._analytics_acquisition_meta(request))
+    # Preserve the selected client through sign-in independently of tracking tags.
+    return_params.pop("setup", None)
+    setup = request.query.get("setup")
+    guided_setup = setup in ("trial", "agent")
+    if guided_setup:
+        return_params["setup"] = setup
     install_return_path = "/install"
-    if acquisition:
-        install_return_path = f"/install?{urlencode(acquisition)}"
+    if return_params:
+        install_return_path = f"/install?{urlencode(return_params)}"
     html = core.inject_google_client_id(core.INSTALL_ONBOARD_HTML, core.GOOGLE_CLIENT_ID)
     # Sign-in must come back to /install with the acquisition params intact; the placeholders
     # have to be substituted before the response is built (they used to sit after it).
@@ -309,7 +315,8 @@ async def handle_install_page(request: web.Request) -> web.Response:
     # flag alone would publish a card that 503s on a host whose installers/ has no dmg yet
     # (a fresh CI deploy, for instance). The client still refuses to show it off macOS.
     desktop_beta = bool(
-        getattr(core, "_DESKTOP_BETA_ENABLED", False)
+        not guided_setup
+        and getattr(core, "_DESKTOP_BETA_ENABLED", False)
         and core._desktop_installer_path() is not None
     )
     html = html.replace("__DESKTOP_BETA__", "true" if desktop_beta else "false")

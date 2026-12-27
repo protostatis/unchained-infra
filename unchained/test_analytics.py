@@ -483,10 +483,12 @@ class TestLandingVariantAnalytics(unittest.IsolatedAsyncioTestCase):
                             query=query,
                             cookies={},
                         )
-                        with patch.object(web, "_authenticate", return_value={}):
+                        with patch.object(web, "_authenticate", return_value={}), \
+                                patch.object(web, "_DESKTOP_BETA_ENABLED", False):
                             response = await web.handle_index(request)
                         expected_html = web.inject_google_client_id(
-                            template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL),
+                            template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL)
+                            .replace("__LANDING_DESKTOP_AVAILABLE__", "no"),
                             web.GOOGLE_CLIENT_ID,
                         )
                         with sqlite3.connect(db_path) as connection:

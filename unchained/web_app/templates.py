@@ -7098,6 +7098,7 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
 .flow-card{transition:border-color .2s,transform .2s,box-shadow .2s}
 .flow-card:hover{border-color:var(--agent);transform:translateY(-2px);box-shadow:0 18px 44px -30px rgba(0,0,0,.7)}
 .flow-card:hover .num{color:var(--agent);text-shadow:0 0 16px var(--agent)}
+#start{scroll-margin-top:76px}
 .path-card{position:relative;transition:transform .2s,box-shadow .2s,border-color .2s}
 .path-card::after{content:'';position:absolute;top:1.15rem;right:1.15rem;width:7px;height:7px;border-radius:50%;background:var(--dim)}
 .path-card.recommended::after{background:var(--agent);box-shadow:0 0 12px var(--agent)}
@@ -7181,11 +7182,47 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
 </section>
 <section class="section reveal"><div class="section-label">No micromanaging</div><h2 class="section-title">You call the shots. <em>Unchained runs the steps.</em></h2><p class="section-desc">Unchained handles browser steps in a local Chrome workspace. Start with read-only work and keep consequential actions with you.</p><div class="flow-grid"><div class="flow-card" data-tip="name the browser outcome, not the clicks"><div class="num">01</div><h3>Set the destination</h3><p>Describe the result you want from a signed-in site or multi-step browser workflow&mdash;not every click along the way.</p></div><div class="flow-card" data-tip="the guided path uses its own local Chrome workspace"><div class="num">02</div><h3>Open the local workspace</h3><p>The guided connector launches a dedicated Chrome workspace. You sign in there only to the sites the job needs.</p></div><div class="flow-card" data-tip="use Unchained web chat or a supported agent client"><div class="num">03</div><h3>Choose a supported path</h3><p>Use Unchained web chat or connect a supported Claude, Codex, OpenCode, or MCP workflow.</p></div><div class="flow-card" data-tip="check the result and confirm consequential actions yourself"><div class="num">04</div><h3>Review what happened</h3><p>Check the result, the pages used, and any prepared action before you ask the agent to send, buy, or submit.</p></div></div></section>
 <section class="section reveal" id="capability"><div class="section-label">Why connect</div><h2 class="section-title">A local browser workspace for a <em>supported AI path.</em></h2><p class="section-desc">The value is not another public-web answer. It is giving the workflow a browser session that can stay signed in and take steps on your computer.</p><div class="flow-grid"><div class="flow-card"><div class="num">Session</div><h3>A dedicated Chrome workspace</h3><p>The guided path uses its own on-machine Chrome data directory, so the workspace can retain its sign-in state between runs.</p></div><div class="flow-card"><div class="num">Choice</div><h3>Your supported agent path</h3><p>Use the guided Unchained web experience or a supported Claude, Codex, OpenCode, or MCP client.</p></div><div class="flow-card"><div class="num">Control</div><h3>Your stop point</h3><p>Quit the local agent to stop browser automation, and keep final send, purchase, and submit actions with you.</p></div><div class="flow-card"><div class="num">Output</div><h3>A result you can inspect</h3><p>Ask for a linked shortlist, status report, comparison, or prepared browser change rather than a vague automation run.</p></div></div></section>
-<section class="section reveal" id="start"><div class="section-label">Start with proof</div><h2 class="section-title">Connect only after the <em>job is clear.</em></h2><p class="section-desc">Watch one public task first. If your own task needs a signed-in browser session and actions, use the guided connector. Developers can go straight to MCP or a supported CLI lane.</p><div class="decision-tree"><div class="path-grid"><div class="path-card"><div class="path-eyebrow">No setup</div><h3>Watch a browser task</h3><p>Best if you want to see the browser loop before connecting anything.</p><ul><li>Shared browser demo</li><li>Public-site examples</li><li>No local workspace needed</li></ul><a class="rec-cta secondary" href="/first-look?ref=unchained-start-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_first_look_start">Watch a task run &rarr;</a></div><div class="path-card recommended"><div class="path-eyebrow">When your task needs it</div><h3>Open a local browser workspace</h3><p>Best when the task depends on a site login or browser actions and is worth using a dedicated local workspace.</p><ul><li>Dedicated Unchained Chrome workspace on macOS or Windows</li><li>Sign in there only to sites the task needs</li><li>No Claude, Codex, or OpenCode CLI required for the guided trial</li></ul><a class="rec-cta" href="/trial?ref=unchained-start-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_connect_chrome_start">Open local browser workspace &rarr;</a></div><div class="path-card"><div class="path-eyebrow">Developers</div><h3>Use MCP / CLI</h3><p>Best if you already work from Claude, Codex, OpenCode, or another MCP client.</p><ul><li>Browser tools for agents</li><li>Local workflow control</li><li>Profile controls vary by supported client path</li></ul><div class="path-links"><a href="/local">Claude CLI</a><a href="/local?provider=codex-cli">Codex CLI</a><a href="/local?provider=opencode-cli">OpenCode CLI</a></div><a class="rec-cta secondary" href="/mcp?ref=unchained-start-mcp&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_mcp_start">Set up MCP / CLI &rarr;</a></div></div></div></section>
+<section class="section reveal" id="start" data-desktop="__LANDING_DESKTOP_AVAILABLE__">
+  <div class="section-label">Get started</div>
+  <h2 class="section-title">Choose where to <em>run your first task.</em></h2>
+  <p class="section-desc"><a style="color:var(--agent)" href="/first-look?ref=unchained-start-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_first_look_start">Watch a browser task &rarr;</a> No installation required.</p>
+  <div class="decision-tree"><div class="path-grid" id="setup-paths">
+    <div class="path-card recommended" id="web-path">
+      <div class="path-eyebrow">Web workspace</div>
+      <h3>Open a local browser workspace</h3>
+      <p>Sign in, install the local agent on this computer, then run your first task from web chat.</p>
+      <ul><li>Dedicated Unchained Chrome workspace on macOS or Windows</li><li>No Claude, Codex, or OpenCode CLI required for the guided trial</li></ul>
+      <a class="rec-cta" href="/trial?ref=unchained-start-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_connect_chrome_start">Sign up &amp; install local agent &rarr;</a>
+    </div>
+    <div class="path-card">
+      <div class="path-eyebrow">Developers</div><h3>Use MCP / CLI</h3>
+      <p>Connect browser tools to the AI client you already use.</p>
+      <div class="path-links"><a href="/local">Claude CLI</a><a href="/local?provider=codex-cli">Codex CLI</a><a href="/local?provider=opencode-cli">OpenCode CLI</a></div>
+      <a class="rec-cta secondary" href="/mcp?ref=unchained-start-mcp&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_mcp_start">Set up MCP / CLI &rarr;</a>
+    </div>
+  </div></div>
+  <template id="mac-path">
+    <div class="path-card recommended">
+      <div class="path-eyebrow">Recommended for Apple silicon</div>
+      <h3>Desktop app for Mac</h3>
+      <p>Keep chat and its browser in one window. Open the app, choose Connect, then sign in and approve in your browser.</p>
+      <ul><li>Apple silicon &middot; macOS 13+ &middot; Beta</li><li>No separate local agent required</li></ul>
+      <a class="rec-cta" href="/web/download-desktop" data-analytics-cta="landing_desktop_start">Download for macOS &darr;</a>
+    </div>
+  </template>
+</section>
 <section class="cta-section"><h2>You set the destination. Ready to let the agent drive?</h2><p>Use SearchAgentSky for public research. When the job needs a signed-in browser session, open the dedicated Unchained workspace or use a supported developer path.</p><div class="hero-actions"><a href="https://searchagentsky.com/?ref=unchained-bottom-public&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_public_search_bottom">Search public sources</a><a href="/trial?ref=unchained-bottom-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_connect_chrome_bottom">Open local workspace</a><a href="/desktop?ref=unchained-bottom-download&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_desktop_bottom">Download the app</a></div></section>
 <footer><div class="footer-links"><a href="/first-look">Demo</a><a href="/trial">Open local workspace</a><a href="https://searchagentsky.com/?ref=unchained-footer&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_public_search_footer">Public research</a><a href="/unbrowser">unbrowser</a><a href="/mcp">MCP / CLI</a><a href="/desktop?ref=unchained-footer-download&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_desktop_footer">Download</a><a href="/privacy">Privacy</a><a href="/data-deletion">Data deletion</a><a href="mailto:__CONTACT_EMAIL__">Contact</a></div><div>UNCHAINED DRIVES. YOU NAVIGATE.</div></footer>
 <script>
 const $=id=>document.getElementById(id);
+const macVisitor = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+if ($('start').dataset.desktop === 'yes' && macVisitor) {
+  $('web-path').classList.remove('recommended');
+  $('web-path').querySelector('.rec-cta').classList.add('secondary');
+  $('setup-paths').prepend($('mac-path').content);
+} else {
+  $('setup-paths').style.gridTemplateColumns = 'repeat(auto-fit,minmax(min(100%,22rem),1fr))';
+}
 const SCENARIOS=[
   {id:'dashboard',label:'Read an account dashboard',hint:'Signed-in metrics, exceptions, linked summary',tip:'local Chrome workspace → account pages → status brief',url:'workspace://local/account-dashboard',prompt:'Open my signed-in account dashboard, collect the current metrics and exceptions, and prepare a linked status summary.',steps:['Open the local Chrome workspace','Sign in to the account if needed','Navigate the dashboard sections','Collect and check the requested fields','Prepare a linked summary'],review:['Confirm the correct account and date range','Check flagged exceptions','Keep the task read-only'],output:['Current metric table','Exception list','Links back to the account pages'],note:'This is worth connecting when the source requires a site login and a browser session that can keep its state locally.',href:'/trial?ref=unchained-preview-dashboard&utm_source=unchainedsky&utm_medium=product&utm_campaign=landing_value_prop_v1',cta:'Open local workspace'},
   {id:'saved',label:'Compare an account shortlist',hint:'Saved items behind a login, one decision table',tip:'signed-in saved-items pages → comparison you can inspect',url:'workspace://local/account-shortlist',prompt:'Open the items saved in my signed-in account, then build one decision table with links and tradeoffs.',steps:['Open the local Chrome workspace','Sign in to the account if needed','Read the saved-items pages','Normalize comparable fields','Build the decision table'],review:['Verify the saved items','Adjust the comparison criteria','Choose what to act on yourself'],output:['Linked comparison table','Missing-data flags','Shortlist with explicit tradeoffs'],note:'Public search can find new options; Unchained is for a shortlist available only inside an account.',href:'/trial?ref=unchained-preview-saved&utm_source=unchainedsky&utm_medium=product&utm_campaign=landing_value_prop_v1',cta:'Open local workspace'},
@@ -7212,9 +7249,14 @@ LANDING_WORKSPACE_FIRST_HTML = LANDING_V4_HTML.replace(
     "__LANDING_PRIMARY_ACTION__",
     '<a href="/trial?ref=unchained-hero-workspace&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_workspace_hero">Open local workspace &rarr;</a>',
 )
-LANDING_V4_HTML = LANDING_V4_HTML.replace(
+LANDING_DEMO_FIRST_HTML = LANDING_V4_HTML.replace(
     "__LANDING_PRIMARY_ACTION__",
     '<a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_first_look_hero">Watch a browser task &mdash; no install &rarr;</a>',
+)
+LANDING_V4_HTML = LANDING_V4_HTML.replace(
+    "__LANDING_PRIMARY_ACTION__",
+    '<a href="#start" class="cta-btn" data-analytics-cta="landing_setup_hero">Get started &rarr;</a>'
+    '<a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_first_look_hero">Watch a demo</a>',
 )
 
 # V3 is preserved for rollback/testing via ?ui=v3. V2 is still served on ?ui=v2
@@ -9377,14 +9419,14 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
 <!-- Login -->
 <div id="login">
   <section class="login-copy">
-    <div class="login-kicker">Free browser agent</div>
-    <h1>Open a local Chrome workspace.</h1>
-    <div class="sub">The guided trial uses a dedicated workspace on this computer. Sign in there to the sites your task needs. No API key required.</div>
+    <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+    <div class="login-kicker">Step 1 of 3 &middot; Web workspace</div>
+    <h1>Sign in to Unchained.</h1>
+    <div class="sub">Run browser tasks from web chat using a dedicated Chrome workspace on your Mac or Windows PC.</div>
   </section>
   <section class="login-card" aria-label="Open local Chrome workspace sign in">
-    <div class="mode-badge">Mode: <strong>Dedicated local Chrome + free models</strong></div>
-    <div class="login-card-title">Sign in to create your connection key</div>
-    <div class="login-card-copy">Authentication links this Unchained account to the local connector so the dedicated workspace can connect securely.</div>
+    <div class="login-card-title">Start your free trial</div>
+    <div class="login-card-copy">After signing in, install the local agent on this computer. No API key required.</div>
     <div id="g_id_onload"
          data-client_id="__GOOGLE_CLIENT_ID__"
          data-callback="handleGoogleCredential"
@@ -9402,10 +9444,8 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
     <div id="loginerr"></div>
     <button id="dev-login-btn" onclick="devLogin()">Dev Login</button>
     <div class="login-proof">
-      <div><strong>Dedicated workspace</strong><span>Starts in its own local Chrome data directory.</span></div>
-      <div><strong>Site sign-ins</strong><span>Sign in there only to sites your task needs.</span></div>
-      <div><strong>Persistent state</strong><span>The workspace can retain sign-in state between runs.</span></div>
-      <div><strong>Your control</strong><span>Quit the local agent to stop automation.</span></div>
+      <div><strong>Separate Chrome workspace</strong><span>Sign in only to sites your task needs. Sign-ins can persist between tasks.</span></div>
+      <div><strong>You control access</strong><span>Quit the local agent at any time to stop automation.</span></div>
     </div>
     <a href="/local" style="color:#888;font-size:12px;margin-top:16px;text-decoration:none;display:inline-block">Have Claude or Codex CLI? Use local CLI mode &rarr;</a>
   </section>
@@ -9413,7 +9453,8 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
 
 <!-- Pending -->
 <div id="pending" style="display:none;flex-direction:column;align-items:center;justify-content:center;height:100dvh;padding:24px;gap:16px;text-align:center">
-  <h1 style="font-size:28px;color:var(--accent);letter-spacing:1px">Request Being Reviewed</h1>
+  <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+  <h1>Request being reviewed</h1>
   <p style="color:var(--muted);font-size:15px;max-width:400px">Your sign-up request is being reviewed. We'll send you an email once your account is approved.</p>
   <button onclick="checkApproval()" style="margin-top:16px;padding:10px 24px;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);font-size:14px;cursor:pointer">Check Again</button>
   <button onclick="backToLogin()" style="margin-top:8px;padding:10px 24px;border:1px solid #444;border-radius:8px;background:transparent;color:var(--muted);font-size:14px;cursor:pointer">Use a Different Account</button>
@@ -9476,12 +9517,12 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
 
   <div id="download-banner" class="guided" style="display:none">
     <div class="copy">
-      <span class="banner-kicker">Browser setup required</span>
+      <span class="banner-kicker">Step 2 of 3 &middot; Browser setup required</span>
       <span id="banner-msg">Connect this computer to run browser tasks.</span>
       <span class="detail" id="banner-detail">The local connector starts the dedicated Chrome workspace; model status is tracked separately.</span>
     </div>
     <div class="banner-actions">
-      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
+      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
       <span class="method-or" aria-hidden="true">or</span>
       <span class="sr-only">or use the terminal command</span>
       <a href="#" onclick="showBannerInstall();return false" id="banner-curl" class="secondary" data-analytics-cta="post_login_terminal_command">Get terminal command</a>
@@ -9494,35 +9535,19 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
     <div class="modal-card">
       <button class="modal-close" onclick="closeInstallModal()">&times;</button>
       <h3 class="modal-title" id="install-modal-title">Connect this computer</h3>
-      <p class="modal-desc" id="install-modal-desc">Pick one: installer or terminal command.</p>
-      <p class="modal-short" id="install-cli-requirement">No Claude, Codex, or OpenCode CLI is required. This starts the dedicated local Chrome workspace.</p>
-      <div class="install-methods" aria-label="Install method choices">
-        <div class="method-intro"><b>Choose one install method</b><span>Both options install the same guided connector. Do not run both.</span></div>
-        <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">
-            <span class="method-label">Option A</span>
-            <b id="method-a-title">Installer</b>
-            <span class="method-cta" id="method-a-cta">Open installer page</span>
-          </a>
-          <div class="method-card">
-            <span class="method-label">Option B</span>
-            <b id="method-b-title">Terminal command</b>
-            <span class="method-cta">Use the command below</span>
-          </div>
-        </div>
-      </div>
-      <p class="modal-short">After installing, leave the connector running and return here.</p>
+      <p class="modal-desc" id="install-modal-desc">The local agent opens a dedicated Chrome workspace for your tasks. Install it once, then leave it running while you use web chat.</p>
+      <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" data-analytics-cta="post_login_native_installer">Open installer</a>
+      <button type="button" id="command-toggle" aria-expanded="false" aria-controls="command-panel" onclick="toggleTrialCommand()">Use a terminal command instead</button>
+      <div id="command-panel" hidden>
       <div class="modal-code">
-        <span class="command-label">Option B command</span>
         <code id="install-cmd">Loading command...</code>
       </div>
       <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">Open native installer</a>
         <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
         <button class="modal-copy modal-retry" onclick="showTrialInstallCmd()" id="retry-btn" type="button" style="display:none" data-analytics-cta="post_login_terminal_command">Retry Command</button>
-        <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
       </div>
       <p class="modal-note" id="install-modal-note">Links expire in 15 minutes. Requires Python 3.8+ and curl.</p>
+      </div>
     </div>
   </div>
 
@@ -10849,7 +10874,6 @@ function onModelChange(model) {
   } else {
     _persistTrialModel(model);
   }
-  updateTrialInstallGuidance();
   updateSendAvailability(false);
   // Refresh model-scoped agent status immediately on selector change.
   checkAgentStatus();
@@ -10863,6 +10887,7 @@ function onCustomModelInput(value) {
 let lastAgentConnected = false;
 let lastCodexCliSupported = true;
 let lastLocalSetupReady = false;
+let bridgeFailures = 0;
 let installModalAutoShown = false;
 let installModalDismissed = false;
 let installModalReturnFocus = null;
@@ -10877,11 +10902,6 @@ function trialInstallCommandLabel(reconnect) {
   const isWin = typeof _isWindows === 'function' && _isWindows();
   if (reconnect) return 'Reconnect this computer';
   return isWin ? 'Get PowerShell command' : 'Get terminal command';
-}
-
-function updateTrialInstallGuidance() {
-  const req = document.getElementById('install-cli-requirement');
-  if (req) req.textContent = 'No Claude, Codex, or OpenCode CLI is required. This starts the dedicated local Chrome workspace.';
 }
 
 function updateSendAvailability(ready) {
@@ -10959,15 +10979,12 @@ function openInstallModal() {
     const isWin = ua.includes('windows');
     const isMac = !isWin && !mobile
       && (ua.includes('mac os x') || ua.includes('macintosh'));
-    const aTitle = document.getElementById('method-a-title');
-    const aCta = document.getElementById('method-a-cta');
-    const bTitle = document.getElementById('method-b-title');
-    if (aTitle) aTitle.textContent = isWin ? 'Windows installer' : (isMac ? 'macOS installer' : 'Installer');
-    if (aCta) aCta.textContent = isWin ? 'Open .exe / .msi installer' : (isMac ? 'Open .dmg / .pkg installer' : 'Open the install page');
-    if (bTitle) bTitle.textContent = isWin ? 'PowerShell command' : 'Terminal command';
+    modal.querySelector('.modal-installer').textContent = isWin ? 'Open Windows installer' : (isMac ? 'Open macOS installer' : 'Open install page');
+    document.getElementById('command-toggle').textContent = isWin ? 'Use PowerShell instead' : 'Use a terminal command instead';
+    document.getElementById('command-toggle').setAttribute('aria-expanded', 'false');
+    document.getElementById('command-panel').hidden = true;
   }
-  const focusable = _installModalFocusable();
-  (focusable[0] || modal).focus({preventScroll:true});
+  modal.querySelector('.modal-installer').focus({preventScroll:true});
 }
 
 function hideInstallModal(markDismissed) {
@@ -10997,7 +11014,7 @@ function maybeAutoOpenInstallModal(chatConnected, bridgeConnected, mismatch, was
   const fullyOffline = !chatConnected && !bridgeConnected && !mismatch;
   if (!fullyOffline || installModalAutoShown || installModalDismissed) return;
   installModalAutoShown = true;
-  showTrialInstallCmd();
+  openInstallModal();
 }
 
 function updateAgentStatusUI(data) {
@@ -11012,16 +11029,10 @@ function updateAgentStatusUI(data) {
   const bridgeConnected = !!data.bridge_connected;
   const mismatch = !!data.mismatch;
 
-  // Bridge status debounce: require 2 consecutive failures before showing
-  // offline. A single success resets and shows online immediately.
-  if (typeof _bridgeFailCount === 'undefined') _bridgeFailCount = 0;
-  var debouncedBridge = bridgeConnected;
-  if (bridgeConnected) {
-    _bridgeFailCount = 0;
-  } else {
-    _bridgeFailCount++;
-    if (_bridgeFailCount < 2) debouncedBridge = true;
-  }
+  // Only smooth transient failures after a confirmed connection. New users
+  // need setup on the first offline response, before the next 10s poll.
+  bridgeFailures = bridgeConnected ? 0 : Math.min(bridgeFailures + 1, 2);
+  const debouncedBridge = bridgeConnected || (lastLocalSetupReady && bridgeFailures === 1);
 
   const setupReady = debouncedBridge;
   const wasSetupReady = lastLocalSetupReady;
@@ -11035,7 +11046,6 @@ function updateAgentStatusUI(data) {
 
   lastLocalSetupReady = setupReady;
   updateSendAvailability(setupReady);
-  updateTrialInstallGuidance();
   if (bannerMsg) bannerMsg.textContent = 'Connect this computer to run browser tasks.';
   if (bannerDetail) bannerDetail.textContent = 'Pick the native installer or terminal command to start the dedicated local Chrome workspace. No external CLI is required.';
   if (bannerCurl) {
@@ -11137,7 +11147,6 @@ function showMain() {
   _setActiveSlotSession(sessionId);
   _syncSlotButtons();
   loadHostedProfiles();
-  updateTrialInstallGuidance();
   updateSendAvailability(false);
   checkAgentStatus();
   setInterval(checkAgentStatus, 10000);
@@ -12160,27 +12169,29 @@ async function showBannerInstall() {
   const bannerCurl = document.getElementById('banner-curl');
   const reconnect = bannerCurl && bannerCurl.dataset.reconnect === '1';
   installModalDismissed = false;
-  await showTrialInstallCmd(reconnect);
+  openInstallModal();
+  if (!reconnect) await toggleTrialCommand();
 }
 
-async function showTrialInstallCmd(reconnect) {
+async function toggleTrialCommand() {
+  const panel = document.getElementById('command-panel');
+  panel.hidden = !panel.hidden;
+  document.getElementById('command-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) await showTrialInstallCmd();
+}
+
+async function showTrialInstallCmd() {
   const isWin = _isWindows();
-  updateTrialInstallGuidance();
   const retryBtn = document.getElementById('retry-btn');
   const copyBtn = document.getElementById('copy-btn');
-  document.getElementById('install-modal-title').textContent = reconnect ? 'Reconnect this computer' : 'Connect this computer';
-  document.getElementById('install-modal-desc').textContent = reconnect
-    ? (isWin ? 'Pick one: installer or PowerShell command to reconnect the local workspace.' : 'Pick one: installer or terminal command to reconnect the local workspace.')
-    : (isWin ? 'Pick one: installer or PowerShell command.' : 'Pick one: installer or terminal command.');
   document.getElementById('install-modal-note').textContent = isWin
     ? 'The command is scoped to this signed-in Unchained account and expires in 15 minutes. Requires Python 3.8+.'
     : 'The command is scoped to this signed-in Unchained account and expires in 15 minutes. Requires Python 3.8+ and curl.';
   if (copyBtn) {
-    copyBtn.disabled = false;
+    copyBtn.disabled = true;
     copyBtn.textContent = 'Copy Command';
   }
   if (retryBtn) retryBtn.style.display = 'none';
-  openInstallModal();
   document.getElementById('install-cmd').textContent = 'Generating install command...';
   try {
     const r = await fetch('/trial/token', {method: 'POST'});
@@ -12193,6 +12204,7 @@ async function showTrialInstallCmd(reconnect) {
     }
     const data = await r.json();
     document.getElementById('install-cmd').textContent = isWin ? data.powershell_command : data.curl_command;
+    if (copyBtn) copyBtn.disabled = false;
   } catch(e) {
     document.getElementById('install-cmd').textContent = 'Error: ' + e.message;
     if (copyBtn) copyBtn.disabled = true;
@@ -14050,7 +14062,7 @@ _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
       <span class="detail" id="banner-detail">Requires Codex CLI. Pick the native installer or terminal command.</span>
     </div>
     <div class="banner-actions">
-      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
+      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
       <span class="method-or" aria-hidden="true">or</span>
       <span class="sr-only">or use the terminal command</span>
       <a href="#" onclick="showBannerInstall();return false" id="banner-curl" class="secondary" data-analytics-cta="post_login_terminal_command">Get terminal command</a>
@@ -14068,7 +14080,7 @@ _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
       <div class="install-methods" aria-label="Install method choices">
         <div class="method-intro"><b>Choose one install method</b><span>Both options install the same Unchained local agent. Do not run both.</span></div>
         <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">
+          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">
             <span class="method-label">Option A</span>
             <b id="method-a-title">Installer</b>
             <span class="method-cta" id="method-a-cta">Open installer page</span>
@@ -14086,7 +14098,7 @@ _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
         <code id="install-cmd">Loading command...</code>
       </div>
       <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">Open native installer</a>
+        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">Open native installer</a>
         <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
         <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
       </div>
@@ -17120,7 +17132,7 @@ body{
       <span class="detail" id="banner-detail">Status has two parts: Browser bridge and chat agent are tracked separately.</span>
     </div>
     <div class="banner-actions">
-      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
+      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
       <span class="method-or" id="banner-method-or" aria-hidden="true">or</span>
       <span class="sr-only" id="banner-installer-label">or use the terminal command</span>
       <a href="#" onclick="showBannerInstall();return false" id="banner-curl" class="secondary" data-analytics-cta="post_login_terminal_command">Get terminal command</a>
@@ -17138,7 +17150,7 @@ body{
       <div class="install-methods" aria-label="Install method choices">
         <div class="method-intro"><b>Choose one install method</b><span>Both options install the same Unchained local agent. Do not run both.</span></div>
         <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">
+          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">
             <span class="method-label">Option A</span>
             <b id="method-a-title">Installer</b>
             <span class="method-cta" id="method-a-cta">Open installer page</span>
@@ -17156,7 +17168,7 @@ body{
         <code id="install-cmd">Loading command...</code>
       </div>
       <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">Open native installer</a>
+        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">Open native installer</a>
         <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
         <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
       </div>
@@ -25109,6 +25121,7 @@ body.agent-only .hero{position:static;padding-top:0}
             </ul>
           </details>
 
+          <div id="install-controls">
           <label class="agree">
             <input type="checkbox" id="agree-box" onchange="refreshInstallButton()">
             <span>I agree to install the local Unchained agent on this device and allow it to automate my browser sessions.</span>
@@ -25120,6 +25133,11 @@ body.agent-only .hero{position:static;padding-top:0}
           </div>
 
           <div class="status" id="install-status"></div>
+          </div>
+          <div id="trial-ready" hidden>
+            <a class="btn btn-primary" href="/trial">Run your first task &rarr;</a>
+            <button class="btn btn-ghost" id="trial-install-here" type="button" aria-controls="install-controls" aria-expanded="false" onclick="toggleTrialInstaller()">Install on this computer</button>
+          </div>
         </section>
       </div>
     </div>
@@ -25134,6 +25152,7 @@ let installClientUpdateSawDisconnect = false;
 let installClientUpdateError = '';
 const INSTALL_CLIENT_UPDATE_TIMEOUT_MS = 90000;
 const INSTALL_RETURN_PATH = '__INSTALL_RETURN_PATH__';
+const trialSetup = new URL(INSTALL_RETURN_PATH, location.origin).searchParams.get('setup') === 'trial';
 let installClientUpdateStartedAt = 0;
 let lastInstallClientStatus = null;
 
@@ -25196,6 +25215,10 @@ function updateInstallClientUpdateUI(data) {
   const localVersion = String(data.client_version || '').trim();
   const serverVersion = String(data.server_version || '').trim();
   btn.className = 'btn btn-ghost install-client-update-btn';
+  if (trialSetup) {
+    const needsAttention = outdated || required || installClientUpdateInFlight || !!installClientUpdateError;
+    btn.hidden = note.hidden = !needsAttention;
+  }
   if (installClientUpdateInFlight) {
     btn.classList.add('busy');
     btn.disabled = true;
@@ -25242,6 +25265,39 @@ async function triggerInstallClientUpdate() {
   }
 }
 
+function toggleTrialInstaller() {
+  const controls = document.getElementById('install-controls');
+  const toggle = document.getElementById('trial-install-here');
+  controls.hidden = !controls.hidden;
+  toggle.setAttribute('aria-expanded', String(!controls.hidden));
+  toggle.textContent = controls.hidden ? 'Install on this computer' : 'Hide installer';
+  if (!controls.hidden) document.getElementById('agree-box').focus();
+}
+
+function renderTrialConnection(connected) {
+  const controls = document.getElementById('install-controls');
+  const ready = document.getElementById('trial-ready');
+  const toggle = document.getElementById('trial-install-here');
+  // Account-level status can describe a different machine. Preserve a user's
+  // explicit choice to install here across subsequent online polls.
+  const installingHere = connected && toggle.getAttribute('aria-expanded') === 'true';
+  const moveFocus = (connected ? controls : ready).contains(document.activeElement);
+  controls.hidden = connected && !installingHere;
+  if (!connected) {
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.textContent = 'Install on this computer';
+  }
+  ready.hidden = !connected;
+  document.querySelector('.hero .kicker').textContent = connected ? 'Step 3 of 3' : 'Step 2 of 3';
+  document.querySelector('.hero h1').textContent = connected ? 'A browser is connected.' : 'Install the local agent.';
+  document.getElementById('hero-sub').textContent = connected
+    ? 'Your account has a connected browser. If it’s on another computer, you can also install the local agent here.'
+    : 'Download and open the installer on this computer. This page will update when your browser connects.';
+  document.getElementById('hero-meta').hidden = connected;
+  document.getElementById('install-bridgestatus').textContent = connected ? 'Browser connected' : 'Waiting for connection';
+  if (moveFocus && !installingHere) (connected ? ready.querySelector('a') : document.getElementById('agree-box')).focus();
+}
+
 function updateInstallAgentStatusUI(data) {
   const chatConnected = !!data.chat_connected;
   const bridgeConnected = !!data.bridge_connected;
@@ -25271,6 +25327,13 @@ function updateInstallAgentStatusUI(data) {
   if (bridgeConnected) _setInstallPill('install-bridgestatus', 'bridge online', 'online');
   else _setInstallPill('install-bridgestatus', 'bridge offline', '');
 
+  if (trialSetup) {
+    renderTrialConnection(bridgeConnected);
+    _setRuntimeStatus(bridgeConnected
+      ? 'Return to web chat to start a task.'
+      : 'Already installed? Open the local agent on this computer.', false);
+    return;
+  }
   if (chatConnected && bridgeConnected) {
     _setRuntimeStatus('Agent and browser bridge are online on this machine.', false);
     return;
@@ -25354,6 +25417,15 @@ function applyInstallCopy() {
 async function initInstallPage() {
   _installOs = _detectInstallOs();
   const desktopAvailable = applyInstallCopy();
+  if (trialSetup) {
+    const back = document.querySelector('a.back');
+    back.href = '/trial';
+    back.textContent = 'Back to web chat';
+    renderTrialConnection(false);
+    document.getElementById('install-runtime-status').setAttribute('role', 'status');
+    document.querySelector('#ready-panel .card-lede').textContent = 'The local agent starts a dedicated Chrome workspace for web chat. Sign in there only to sites your task needs.';
+    document.getElementById('install-agentstatus').hidden = true;
+  }
 
   const installButton = document.getElementById('install-btn');
   if (installButton) {
@@ -25393,6 +25465,70 @@ initInstallPage();
 </script>
 </body>
 </html>"""
+# Shared by the hosted sign-in, setup dialog and installer. Keep the chat
+# workspace itself outside the onboarding theme.
+_ONBOARDING_STYLE = r"""<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:is(#login,#pending,#install-modal,body:has(>.shell)){
+  --setup-ink:#f1ede2;--setup-soft:#c8c3bb;--setup-line:#34304a;--setup-green:#b6f25c;
+  font-family:'Familjen Grotesk',system-ui,sans-serif;color:var(--setup-ink)
+}
+#login,#pending,body:has(>.shell){
+  background:radial-gradient(ellipse at 12% 0%,#231615,transparent 55%),#0b0a10!important
+}
+#login::before,body:has(>.shell)::before{display:none}
+#login,#pending{
+  width:100%;max-width:none;height:100dvh;min-height:0;overflow:auto;
+  justify-content:safe center;gap:26px;padding:32px 18px
+}
+#login .login-copy,#login .login-card{width:min(100%,600px);max-width:600px;text-align:left}
+.setup-brand{display:inline-block;font-size:13px;color:#f1ede2!important;font-weight:700;letter-spacing:.16em;text-decoration:none;margin-bottom:28px}
+.setup-brand span,#login .login-kicker,.shell .kicker,.shell .brand span{color:#ff6a3d}
+#login .login-copy h1,#pending h1,.shell .hero h1{
+  font-size:clamp(34px,5vw,50px)!important;letter-spacing:-.04em!important;line-height:1.04!important;
+  max-width:none;color:var(--setup-ink)!important;text-shadow:none;margin:10px 0 14px!important
+}
+#login .login-copy .sub,.shell .hero .sub,#pending p,#install-modal .modal-desc{
+  color:var(--setup-soft)!important;font-size:16px!important;line-height:1.5!important;max-width:560px
+}
+#login .login-card,#install-modal .modal-card,.shell .card{
+  border-radius:16px!important;background:#16131f!important;border:1px solid var(--setup-line)!important;
+  box-shadow:0 20px 56px #0003!important;padding:clamp(18px,4vw,30px)
+}
+#login .login-card-title,.shell .card-title{font-size:22px;color:var(--setup-ink)}
+#login .login-card-copy,.shell .card-lede,.shell .agree,#install-modal .modal-note{
+  font-size:15px;color:var(--setup-soft);line-height:1.5
+}
+#login #gh-login-btn,#login #fb-login-btn{max-width:100%;background:#272335!important;border:1px solid #514962!important;border-radius:6px!important;font-family:inherit}
+#login .login-proof div{background:none;border:0;border-top:1px solid var(--setup-line);border-radius:0;padding:14px 0 0}
+#login .login-proof strong{font-size:15px;color:var(--setup-ink)}
+#login .login-proof span,#login .login-card a,.shell .note,.shell .meta-line{font-size:14px!important;color:var(--setup-soft)!important}
+#loginerr:empty,.shell .status:empty{display:none}
+#install-modal .modal-card{max-width:min(460px,94vw)}
+#install-modal .modal-title{font-size:26px;color:var(--setup-ink);letter-spacing:-.025em;margin-right:24px}
+#install-modal .modal-installer,.shell .btn-primary,#pending button:first-of-type{
+  background:var(--setup-green)!important;color:#111409!important;border:0!important;border-radius:9px!important;
+  font:700 16px 'Familjen Grotesk',system-ui,sans-serif!important;padding:13px 20px!important;box-shadow:none
+}
+#install-modal .modal-installer,#trial-ready a{width:100%;margin-top:12px}
+#trial-install-here{display:block;margin:12px auto 0}
+#install-modal #command-toggle{display:block;margin:10px auto 0;background:none;color:var(--setup-soft);font:inherit;border:0;padding:10px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+#install-modal #command-panel[hidden]{display:none}
+#install-modal .modal-installer:hover,.shell .btn-primary:hover,#pending button:first-of-type:hover{filter:brightness(1.08)}
+:is(#login,#pending,#install-modal,.shell) :focus-visible{outline:3px solid var(--setup-green);outline-offset:3px}
+.shell .agree input{accent-color:var(--setup-green);width:18px;height:18px}
+.shell .pill.online{color:var(--setup-green);border-color:#516634}
+.shell .hero .meta-line{margin-top:12px;padding-top:12px}
+.shell .stack{min-width:0}
+@media(max-width:520px){
+  #login .login-card{padding:14px!important}
+  #login .g_id_signin{max-width:100%;overflow:auto}
+  .shell .row .btn{width:100%}
+}
+</style>"""
+TRIAL_CHAT_HTML = TRIAL_CHAT_HTML.replace("</head>", _ONBOARDING_STYLE + "</head>", 1)
+INSTALL_ONBOARD_HTML = INSTALL_ONBOARD_HTML.replace("</head>", _ONBOARDING_STYLE + "</head>", 1)
+
 SETUP_HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>

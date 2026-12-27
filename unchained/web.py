@@ -72,6 +72,7 @@ from web_app.templates import (
     INSTALL_CLAIM_HTML,
     INSTALL_ONBOARD_HTML,
     LANDING_HTML,
+    LANDING_DEMO_FIRST_HTML,
     LANDING_V2_HTML,
     LANDING_V3_HTML,
     LANDING_V4_HTML,
@@ -1991,9 +1992,12 @@ async def handle_index(request: web.Request) -> web.Response:
     if not variant and os.environ.get('UNCHAINED_LANDING_EXPERIMENT') == '1':
         arm = request.cookies.get('uc_entry_v1')
         landing_variant = arm if arm in discovery.ARMS else secrets.choice(discovery.ARMS)
-        if landing_variant == 'workspace_first_v1':
-            template = LANDING_WORKSPACE_FIRST_HTML
+        template = (LANDING_WORKSPACE_FIRST_HTML if landing_variant == 'workspace_first_v1'
+                    else LANDING_DEMO_FIRST_HTML)
     _track_page_view(request, landing_variant=landing_variant, page_view_id=page_id)
+    if "__LANDING_DESKTOP_AVAILABLE__" in template:
+        available = _DESKTOP_BETA_ENABLED and _desktop_installer_path() is not None
+        template = template.replace("__LANDING_DESKTOP_AVAILABLE__", "yes" if available else "no")
     html = inject_google_client_id(
         template.replace("__CONTACT_EMAIL__", CONTACT_EMAIL),
         GOOGLE_CLIENT_ID,
