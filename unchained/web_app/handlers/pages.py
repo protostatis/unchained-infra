@@ -290,6 +290,10 @@ async def handle_install_page(request: web.Request) -> web.Response:
     core = _core()
     core._track_page_view(request)
     acquisition = core._analytics_acquisition_meta(request)
+    # Preserve the selected client through sign-in independently of tracking tags.
+    setup = request.query.get("setup")
+    if setup in ("trial", "agent"):
+        acquisition["setup"] = setup
     install_return_path = "/install"
     if acquisition:
         install_return_path = f"/install?{urlencode(acquisition)}"
@@ -309,7 +313,8 @@ async def handle_install_page(request: web.Request) -> web.Response:
     # flag alone would publish a card that 503s on a host whose installers/ has no dmg yet
     # (a fresh CI deploy, for instance). The client still refuses to show it off macOS.
     desktop_beta = bool(
-        getattr(core, "_DESKTOP_BETA_ENABLED", False)
+        "setup" not in acquisition
+        and getattr(core, "_DESKTOP_BETA_ENABLED", False)
         and core._desktop_installer_path() is not None
     )
     html = html.replace("__DESKTOP_BETA__", "true" if desktop_beta else "false")

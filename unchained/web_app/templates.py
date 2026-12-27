@@ -7181,11 +7181,47 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
 </section>
 <section class="section reveal"><div class="section-label">No micromanaging</div><h2 class="section-title">You call the shots. <em>Unchained runs the steps.</em></h2><p class="section-desc">Unchained handles browser steps in a local Chrome workspace. Start with read-only work and keep consequential actions with you.</p><div class="flow-grid"><div class="flow-card" data-tip="name the browser outcome, not the clicks"><div class="num">01</div><h3>Set the destination</h3><p>Describe the result you want from a signed-in site or multi-step browser workflow&mdash;not every click along the way.</p></div><div class="flow-card" data-tip="the guided path uses its own local Chrome workspace"><div class="num">02</div><h3>Open the local workspace</h3><p>The guided connector launches a dedicated Chrome workspace. You sign in there only to the sites the job needs.</p></div><div class="flow-card" data-tip="use Unchained web chat or a supported agent client"><div class="num">03</div><h3>Choose a supported path</h3><p>Use Unchained web chat or connect a supported Claude, Codex, OpenCode, or MCP workflow.</p></div><div class="flow-card" data-tip="check the result and confirm consequential actions yourself"><div class="num">04</div><h3>Review what happened</h3><p>Check the result, the pages used, and any prepared action before you ask the agent to send, buy, or submit.</p></div></div></section>
 <section class="section reveal" id="capability"><div class="section-label">Why connect</div><h2 class="section-title">A local browser workspace for a <em>supported AI path.</em></h2><p class="section-desc">The value is not another public-web answer. It is giving the workflow a browser session that can stay signed in and take steps on your computer.</p><div class="flow-grid"><div class="flow-card"><div class="num">Session</div><h3>A dedicated Chrome workspace</h3><p>The guided path uses its own on-machine Chrome data directory, so the workspace can retain its sign-in state between runs.</p></div><div class="flow-card"><div class="num">Choice</div><h3>Your supported agent path</h3><p>Use the guided Unchained web experience or a supported Claude, Codex, OpenCode, or MCP client.</p></div><div class="flow-card"><div class="num">Control</div><h3>Your stop point</h3><p>Quit the local agent to stop browser automation, and keep final send, purchase, and submit actions with you.</p></div><div class="flow-card"><div class="num">Output</div><h3>A result you can inspect</h3><p>Ask for a linked shortlist, status report, comparison, or prepared browser change rather than a vague automation run.</p></div></div></section>
-<section class="section reveal" id="start"><div class="section-label">Start with proof</div><h2 class="section-title">Connect only after the <em>job is clear.</em></h2><p class="section-desc">Watch one public task first. If your own task needs a signed-in browser session and actions, use the guided connector. Developers can go straight to MCP or a supported CLI lane.</p><div class="decision-tree"><div class="path-grid"><div class="path-card"><div class="path-eyebrow">No setup</div><h3>Watch a browser task</h3><p>Best if you want to see the browser loop before connecting anything.</p><ul><li>Shared browser demo</li><li>Public-site examples</li><li>No local workspace needed</li></ul><a class="rec-cta secondary" href="/first-look?ref=unchained-start-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_first_look_start">Watch a task run &rarr;</a></div><div class="path-card recommended"><div class="path-eyebrow">When your task needs it</div><h3>Open a local browser workspace</h3><p>Best when the task depends on a site login or browser actions and is worth using a dedicated local workspace.</p><ul><li>Dedicated Unchained Chrome workspace on macOS or Windows</li><li>Sign in there only to sites the task needs</li><li>No Claude, Codex, or OpenCode CLI required for the guided trial</li></ul><a class="rec-cta" href="/trial?ref=unchained-start-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_connect_chrome_start">Open local browser workspace &rarr;</a></div><div class="path-card"><div class="path-eyebrow">Developers</div><h3>Use MCP / CLI</h3><p>Best if you already work from Claude, Codex, OpenCode, or another MCP client.</p><ul><li>Browser tools for agents</li><li>Local workflow control</li><li>Profile controls vary by supported client path</li></ul><div class="path-links"><a href="/local">Claude CLI</a><a href="/local?provider=codex-cli">Codex CLI</a><a href="/local?provider=opencode-cli">OpenCode CLI</a></div><a class="rec-cta secondary" href="/mcp?ref=unchained-start-mcp&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_mcp_start">Set up MCP / CLI &rarr;</a></div></div></div></section>
+<section class="section reveal" id="start" data-desktop="__LANDING_DESKTOP_AVAILABLE__">
+  <div class="section-label">Get started</div>
+  <h2 class="section-title">Choose where to <em>run your first task.</em></h2>
+  <p class="section-desc"><a style="color:var(--agent)" href="/first-look?ref=unchained-start-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_first_look_start">Watch a browser task &rarr;</a> No installation required.</p>
+  <div class="decision-tree"><div class="path-grid" id="setup-paths">
+    <div class="path-card recommended" id="web-path">
+      <div class="path-eyebrow">Web workspace</div>
+      <h3>Open a local browser workspace</h3>
+      <p>Sign in, install the local agent on this computer, then run your first task from web chat.</p>
+      <ul><li>Dedicated Unchained Chrome workspace on macOS or Windows</li><li>No Claude, Codex, or OpenCode CLI required for the guided trial</li></ul>
+      <a class="rec-cta" href="/trial?ref=unchained-start-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_connect_chrome_start">Sign up &amp; install local agent &rarr;</a>
+    </div>
+    <div class="path-card">
+      <div class="path-eyebrow">Developers</div><h3>Use MCP / CLI</h3>
+      <p>Connect browser tools to the AI client you already use.</p>
+      <div class="path-links"><a href="/local">Claude CLI</a><a href="/local?provider=codex-cli">Codex CLI</a><a href="/local?provider=opencode-cli">OpenCode CLI</a></div>
+      <a class="rec-cta secondary" href="/mcp?ref=unchained-start-mcp&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_mcp_start">Set up MCP / CLI &rarr;</a>
+    </div>
+  </div></div>
+  <template id="mac-path">
+    <div class="path-card recommended">
+      <div class="path-eyebrow">Recommended for Apple silicon</div>
+      <h3>Desktop app for Mac</h3>
+      <p>Keep chat and its browser in one window. Open the app, choose Connect, then sign in and approve in your browser.</p>
+      <ul><li>Apple silicon &middot; macOS 13+ &middot; Beta</li><li>No separate local agent required</li></ul>
+      <a class="rec-cta" href="/web/download-desktop" data-analytics-cta="landing_desktop_start">Download for macOS &darr;</a>
+    </div>
+  </template>
+</section>
 <section class="cta-section"><h2>You set the destination. Ready to let the agent drive?</h2><p>Use SearchAgentSky for public research. When the job needs a signed-in browser session, open the dedicated Unchained workspace or use a supported developer path.</p><div class="hero-actions"><a href="https://searchagentsky.com/?ref=unchained-bottom-public&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_public_search_bottom">Search public sources</a><a href="/trial?ref=unchained-bottom-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_connect_chrome_bottom">Open local workspace</a><a href="/desktop?ref=unchained-bottom-download&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_desktop_bottom">Download the app</a></div></section>
 <footer><div class="footer-links"><a href="/first-look">Demo</a><a href="/trial">Open local workspace</a><a href="https://searchagentsky.com/?ref=unchained-footer&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_public_search_footer">Public research</a><a href="/unbrowser">unbrowser</a><a href="/mcp">MCP / CLI</a><a href="/desktop?ref=unchained-footer-download&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_desktop_footer">Download</a><a href="/privacy">Privacy</a><a href="/data-deletion">Data deletion</a><a href="mailto:__CONTACT_EMAIL__">Contact</a></div><div>UNCHAINED DRIVES. YOU NAVIGATE.</div></footer>
 <script>
 const $=id=>document.getElementById(id);
+const macVisitor = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+if ($('start').dataset.desktop === 'yes' && macVisitor) {
+  $('web-path').classList.remove('recommended');
+  $('web-path').querySelector('.rec-cta').classList.add('secondary');
+  $('setup-paths').prepend($('mac-path').content);
+} else {
+  $('setup-paths').style.gridTemplateColumns = 'repeat(auto-fit,minmax(min(100%,22rem),1fr))';
+}
 const SCENARIOS=[
   {id:'dashboard',label:'Read an account dashboard',hint:'Signed-in metrics, exceptions, linked summary',tip:'local Chrome workspace → account pages → status brief',url:'workspace://local/account-dashboard',prompt:'Open my signed-in account dashboard, collect the current metrics and exceptions, and prepare a linked status summary.',steps:['Open the local Chrome workspace','Sign in to the account if needed','Navigate the dashboard sections','Collect and check the requested fields','Prepare a linked summary'],review:['Confirm the correct account and date range','Check flagged exceptions','Keep the task read-only'],output:['Current metric table','Exception list','Links back to the account pages'],note:'This is worth connecting when the source requires a site login and a browser session that can keep its state locally.',href:'/trial?ref=unchained-preview-dashboard&utm_source=unchainedsky&utm_medium=product&utm_campaign=landing_value_prop_v1',cta:'Open local workspace'},
   {id:'saved',label:'Compare an account shortlist',hint:'Saved items behind a login, one decision table',tip:'signed-in saved-items pages → comparison you can inspect',url:'workspace://local/account-shortlist',prompt:'Open the items saved in my signed-in account, then build one decision table with links and tradeoffs.',steps:['Open the local Chrome workspace','Sign in to the account if needed','Read the saved-items pages','Normalize comparable fields','Build the decision table'],review:['Verify the saved items','Adjust the comparison criteria','Choose what to act on yourself'],output:['Linked comparison table','Missing-data flags','Shortlist with explicit tradeoffs'],note:'Public search can find new options; Unchained is for a shortlist available only inside an account.',href:'/trial?ref=unchained-preview-saved&utm_source=unchainedsky&utm_medium=product&utm_campaign=landing_value_prop_v1',cta:'Open local workspace'},
@@ -9383,8 +9419,8 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
   </section>
   <section class="login-card" aria-label="Open local Chrome workspace sign in">
     <div class="mode-badge">Mode: <strong>Dedicated local Chrome + free models</strong></div>
-    <div class="login-card-title">Sign in to create your connection key</div>
-    <div class="login-card-copy">Authentication links this Unchained account to the local connector so the dedicated workspace can connect securely.</div>
+    <div class="login-card-title">Step 1 of 3 &middot; Sign in to Unchained</div>
+    <div class="login-card-copy">Next, install the local agent on your Mac or Windows PC. Once it connects, return to web chat to run your first task.</div>
     <div id="g_id_onload"
          data-client_id="__GOOGLE_CLIENT_ID__"
          data-callback="handleGoogleCredential"
@@ -9476,12 +9512,12 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
 
   <div id="download-banner" class="guided" style="display:none">
     <div class="copy">
-      <span class="banner-kicker">Browser setup required</span>
+      <span class="banner-kicker">Step 2 of 3 &middot; Browser setup required</span>
       <span id="banner-msg">Connect this computer to run browser tasks.</span>
       <span class="detail" id="banner-detail">The local connector starts the dedicated Chrome workspace; model status is tracked separately.</span>
     </div>
     <div class="banner-actions">
-      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
+      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
       <span class="method-or" aria-hidden="true">or</span>
       <span class="sr-only">or use the terminal command</span>
       <a href="#" onclick="showBannerInstall();return false" id="banner-curl" class="secondary" data-analytics-cta="post_login_terminal_command">Get terminal command</a>
@@ -9499,7 +9535,7 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
       <div class="install-methods" aria-label="Install method choices">
         <div class="method-intro"><b>Choose one install method</b><span>Both options install the same guided connector. Do not run both.</span></div>
         <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">
+          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" data-analytics-cta="post_login_native_installer">
             <span class="method-label">Option A</span>
             <b id="method-a-title">Installer</b>
             <span class="method-cta" id="method-a-cta">Open installer page</span>
@@ -9517,7 +9553,7 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
         <code id="install-cmd">Loading command...</code>
       </div>
       <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">Open native installer</a>
+        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" data-analytics-cta="post_login_native_installer">Open native installer</a>
         <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
         <button class="modal-copy modal-retry" onclick="showTrialInstallCmd()" id="retry-btn" type="button" style="display:none" data-analytics-cta="post_login_terminal_command">Retry Command</button>
         <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
@@ -14050,7 +14086,7 @@ _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
       <span class="detail" id="banner-detail">Requires Codex CLI. Pick the native installer or terminal command.</span>
     </div>
     <div class="banner-actions">
-      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
+      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
       <span class="method-or" aria-hidden="true">or</span>
       <span class="sr-only">or use the terminal command</span>
       <a href="#" onclick="showBannerInstall();return false" id="banner-curl" class="secondary" data-analytics-cta="post_login_terminal_command">Get terminal command</a>
@@ -14068,7 +14104,7 @@ _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
       <div class="install-methods" aria-label="Install method choices">
         <div class="method-intro"><b>Choose one install method</b><span>Both options install the same Unchained local agent. Do not run both.</span></div>
         <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">
+          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">
             <span class="method-label">Option A</span>
             <b id="method-a-title">Installer</b>
             <span class="method-cta" id="method-a-cta">Open installer page</span>
@@ -14086,7 +14122,7 @@ _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
         <code id="install-cmd">Loading command...</code>
       </div>
       <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">Open native installer</a>
+        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">Open native installer</a>
         <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
         <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
       </div>
@@ -17120,7 +17156,7 @@ body{
       <span class="detail" id="banner-detail">Status has two parts: Browser bridge and chat agent are tracked separately.</span>
     </div>
     <div class="banner-actions">
-      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
+      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
       <span class="method-or" id="banner-method-or" aria-hidden="true">or</span>
       <span class="sr-only" id="banner-installer-label">or use the terminal command</span>
       <a href="#" onclick="showBannerInstall();return false" id="banner-curl" class="secondary" data-analytics-cta="post_login_terminal_command">Get terminal command</a>
@@ -17138,7 +17174,7 @@ body{
       <div class="install-methods" aria-label="Install method choices">
         <div class="method-intro"><b>Choose one install method</b><span>Both options install the same Unchained local agent. Do not run both.</span></div>
         <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">
+          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">
             <span class="method-label">Option A</span>
             <b id="method-a-title">Installer</b>
             <span class="method-cta" id="method-a-cta">Open installer page</span>
@@ -17156,7 +17192,7 @@ body{
         <code id="install-cmd">Loading command...</code>
       </div>
       <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1" data-analytics-cta="post_login_native_installer">Open native installer</a>
+        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">Open native installer</a>
         <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
         <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
       </div>
@@ -25120,6 +25156,9 @@ body.agent-only .hero{position:static;padding-top:0}
           </div>
 
           <div class="status" id="install-status"></div>
+          <div id="trial-ready" hidden>
+            <a class="btn btn-primary" href="/trial">Step 3 of 3 &middot; Run your first task &rarr;</a>
+          </div>
         </section>
       </div>
     </div>
@@ -25134,6 +25173,7 @@ let installClientUpdateSawDisconnect = false;
 let installClientUpdateError = '';
 const INSTALL_CLIENT_UPDATE_TIMEOUT_MS = 90000;
 const INSTALL_RETURN_PATH = '__INSTALL_RETURN_PATH__';
+const trialSetup = new URL(INSTALL_RETURN_PATH, location.origin).searchParams.get('setup') === 'trial';
 let installClientUpdateStartedAt = 0;
 let lastInstallClientStatus = null;
 
@@ -25271,6 +25311,13 @@ function updateInstallAgentStatusUI(data) {
   if (bridgeConnected) _setInstallPill('install-bridgestatus', 'bridge online', 'online');
   else _setInstallPill('install-bridgestatus', 'bridge offline', '');
 
+  if (trialSetup) {
+    document.getElementById('trial-ready').hidden = !bridgeConnected;
+    _setRuntimeStatus(bridgeConnected
+      ? 'Your browser is connected. Return to web chat to start a task.'
+      : 'Waiting for the local agent. Open it on this computer and keep it running.', false);
+    return;
+  }
   if (chatConnected && bridgeConnected) {
     _setRuntimeStatus('Agent and browser bridge are online on this machine.', false);
     return;
@@ -25354,6 +25401,16 @@ function applyInstallCopy() {
 async function initInstallPage() {
   _installOs = _detectInstallOs();
   const desktopAvailable = applyInstallCopy();
+  if (trialSetup) {
+    const back = document.querySelector('a.back');
+    back.href = '/trial';
+    back.textContent = 'Back to web chat';
+    document.querySelector('.hero .kicker').textContent = 'Step 2 of 3';
+    document.querySelector('.hero h1').textContent = 'Install the local agent.';
+    document.getElementById('hero-sub').textContent = 'Open the downloaded installer on this computer. Once the browser connects, return to web chat.';
+    document.querySelector('#ready-panel .card-lede').textContent = 'The local agent starts a dedicated Chrome workspace for web chat. Sign in there only to sites your task needs.';
+    document.getElementById('install-agentstatus').hidden = true;
+  }
 
   const installButton = document.getElementById('install-btn');
   if (installButton) {

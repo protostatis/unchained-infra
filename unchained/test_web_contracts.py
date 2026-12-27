@@ -898,7 +898,8 @@ class TestWebTemplateContracts(unittest.TestCase):
             request = SimpleNamespace(
                 query=query, cookies=cookies, path="/", method="GET"
             )
-            with patch.object(web, "_track_page_view") as track_page_view:
+            with patch.object(web, "_track_page_view") as track_page_view, \
+                    patch.object(web, "_DESKTOP_BETA_ENABLED", False):
                 response = await web.handle_index(request)
             page_id = track_page_view.call_args.kwargs['page_view_id']
             self.assertRegex(page_id, r'^dp-[0-9a-f]{24}$')
@@ -906,7 +907,8 @@ class TestWebTemplateContracts(unittest.TestCase):
                 request, landing_variant=expected_marker, page_view_id=page_id
             )
             expected_html = web.inject_google_client_id(
-                expected_template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL),
+                expected_template.replace("__CONTACT_EMAIL__", web.CONTACT_EMAIL)
+                .replace("__LANDING_DESKTOP_AVAILABLE__", "no"),
                 web.GOOGLE_CLIENT_ID,
             )
             self.assertIn(f'data-uc-view="{page_id}"', response.text)

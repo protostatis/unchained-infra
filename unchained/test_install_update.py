@@ -1205,11 +1205,13 @@ def _assert_native_installer_first_contract(
     banner = markup[banner_start:modal_start]
     installer_banner = _guided_setup_tag(banner, "a", "banner-connect")
     terminal_banner = _guided_setup_tag(banner, "a", "banner-curl")
+    setup = "trial" if template_name == "TRIAL_CHAT_HTML" else "agent"
+    expected_href = f"{_POST_LOGIN_INSTALL_HTML_HREF}&amp;setup={setup}"
 
     assert banner.index(installer_banner) < banner.index(terminal_banner), template_name
     assert 'class="primary"' in installer_banner, template_name
     assert 'class="secondary"' in terminal_banner, template_name
-    assert f'href="{_POST_LOGIN_INSTALL_HTML_HREF}"' in installer_banner, template_name
+    assert f'href="{expected_href}"' in installer_banner, template_name
     assert _NATIVE_INSTALL_CTA in installer_banner, template_name
     assert _TERMINAL_COMMAND_CTA in terminal_banner, template_name
     assert 'onclick=' not in installer_banner, template_name
@@ -1242,7 +1244,7 @@ def _assert_native_installer_first_contract(
     )
     assert len(native_links) == 3, f"{template_name}: expected three measured installer links"
     for link in native_links:
-        assert f'href="{_POST_LOGIN_INSTALL_HTML_HREF}"' in link, template_name
+        assert f'href="{expected_href}"' in link, template_name
         assert 'onclick=' not in link, template_name
         assert not re.search(r"\sdownload(?:\s|=|>)", link), template_name
 

@@ -1280,7 +1280,8 @@ if (!select.options.some(option => option.value === select.value)) {
         self.assertIn("decision-tree", templates.LANDING_HTML)
         self.assertIn("Watch a browser task", templates.LANDING_HTML)
         self.assertIn("Open a local browser workspace", templates.LANDING_HTML)
-        self.assertIn("When your task needs it", templates.LANDING_HTML)
+        self.assertIn("Sign up &amp; install local agent", templates.LANDING_HTML)
+        self.assertIn('href="/web/download-desktop" data-analytics-cta="landing_desktop_start"', templates.LANDING_HTML)
         self.assertIn("A local browser workspace for a <em>supported AI path.</em>", templates.LANDING_HTML)
         self.assertIn("Search public sources &mdash; no install", templates.LANDING_HTML)
         self.assertIn(

@@ -1994,6 +1994,9 @@ async def handle_index(request: web.Request) -> web.Response:
         if landing_variant == 'workspace_first_v1':
             template = LANDING_WORKSPACE_FIRST_HTML
     _track_page_view(request, landing_variant=landing_variant, page_view_id=page_id)
+    if "__LANDING_DESKTOP_AVAILABLE__" in template:
+        available = _DESKTOP_BETA_ENABLED and _desktop_installer_path() is not None
+        template = template.replace("__LANDING_DESKTOP_AVAILABLE__", "yes" if available else "no")
     html = inject_google_client_id(
         template.replace("__CONTACT_EMAIL__", CONTACT_EMAIL),
         GOOGLE_CLIENT_ID,
