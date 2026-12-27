@@ -109,9 +109,14 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         request = make_mocked_request("GET", "/?landing_variant=workspace_first_v1")
         response = await web.handle_index(request)
         self.assertNotIn("uc_entry_v1", response.cookies)
+        self.assertIn('href="#start" class="cta-btn" data-analytics-cta="landing_setup_hero"', response.text)
         self.assertIn("landing_first_look_hero", response.text)
         self.assertIn("no-store", response.headers["Cache-Control"])
         os.environ["UNCHAINED_LANDING_EXPERIMENT"] = "1"
+        with patch.object(web.secrets, "choice", return_value="demo_first_v1"):
+            demo = await web.handle_index(request)
+        self.assertIn('class="cta-btn" data-analytics-cta="landing_first_look_hero"', demo.text)
+        self.assertNotIn("landing_setup_hero", demo.text)
         with patch.object(web.secrets, "choice", return_value="workspace_first_v1"):
             arm = await web.handle_index(request)
         self.assertIn("landing_workspace_hero", arm.text)

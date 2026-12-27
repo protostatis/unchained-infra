@@ -1221,28 +1221,31 @@ def _assert_native_installer_first_contract(
 
     modal_end = markup.index('<div id="chat">', modal_start)
     modal = markup[modal_start:modal_end]
-    method_start = modal.index('<div class="method-grid">')
-    method_end = modal.index('<p class="modal-short">', method_start)
-    methods = modal[method_start:method_end]
-    actions_start = modal.index('<div class="modal-actions">')
-    actions_end = modal.index('<p class="modal-note"', actions_start)
-    actions = modal[actions_start:actions_end]
-
-    assert "Pick one: installer or terminal command." in modal, template_name
-    assert methods.index(_NATIVE_INSTALL_CTA) < methods.index('<b id="method-b-title">Terminal command</b>'), template_name
-    assert methods.index("Option A") < methods.index("Option B"), template_name
-    # The two method titles carry ids now: their labels follow the detected OS
-    # ("macOS installer" / "Windows installer", "Terminal command" / "PowerShell command").
-    assert methods.index('<b id="method-a-title">Installer</b>') < \
-        methods.index('<b id="method-b-title">Terminal command</b>'), template_name
-    assert "Option B command" in modal, template_name
-    assert actions.index(_NATIVE_INSTALL_CTA) < actions.index(_TERMINAL_COMMAND_CTA), template_name
+    if setup == "trial":
+        assert modal.index(_NATIVE_INSTALL_CTA) < modal.index('id="command-toggle"')
+        assert modal.index('id="command-panel" hidden') < modal.index(_TERMINAL_COMMAND_CTA)
+        assert 'aria-expanded="false" aria-controls="command-panel"' in modal
+        assert 'Open Windows installer' in markup and 'Open macOS installer' in markup
+    else:
+        method_start = modal.index('<div class="method-grid">')
+        method_end = modal.index('<p class="modal-short">', method_start)
+        methods = modal[method_start:method_end]
+        actions_start = modal.index('<div class="modal-actions">')
+        actions_end = modal.index('<p class="modal-note"', actions_start)
+        actions = modal[actions_start:actions_end]
+        assert "Pick one: installer or terminal command." in modal, template_name
+        assert methods.index(_NATIVE_INSTALL_CTA) < methods.index('<b id="method-b-title">Terminal command</b>'), template_name
+        assert methods.index("Option A") < methods.index("Option B"), template_name
+        assert methods.index('<b id="method-a-title">Installer</b>') < \
+            methods.index('<b id="method-b-title">Terminal command</b>'), template_name
+        assert "Option B command" in modal, template_name
+        assert actions.index(_NATIVE_INSTALL_CTA) < actions.index(_TERMINAL_COMMAND_CTA), template_name
 
     native_links = re.findall(
         rf'<a\b[^>]*{re.escape(_NATIVE_INSTALL_CTA)}[^>]*>',
         markup,
     )
-    assert len(native_links) == 3, f"{template_name}: expected three measured installer links"
+    assert len(native_links) == (2 if setup == "trial" else 3), template_name
     for link in native_links:
         assert f'href="{expected_href}"' in link, template_name
         assert 'onclick=' not in link, template_name
@@ -1625,11 +1628,9 @@ def test_trial_chat_has_guided_install_ux():
     assert "bridge_connected" in TRIAL_CHAT_HTML, "trial status updater missing bridge_connected handling"
     assert "fetch('/web/chat/status?model='" in TRIAL_CHAT_HTML, "trial status polling endpoint missing"
     assert "Browser setup required" in TRIAL_CHAT_HTML, "hosted browser setup banner missing"
-    assert "Choose one install method" in TRIAL_CHAT_HTML, "trial install method choice copy missing"
-    assert "Do not run both" in TRIAL_CHAT_HTML, "trial either/or install guidance missing"
-    assert (
-        "No Claude, Codex, or OpenCode CLI is required" in TRIAL_CHAT_HTML
-    ), "trial prerequisite copy missing"
+    assert 'id="command-panel" hidden' in TRIAL_CHAT_HTML
+    auto_open = TRIAL_CHAT_HTML.split('function maybeAutoOpenInstallModal', 1)[1].split('function updateAgentStatusUI', 1)[0]
+    assert 'openInstallModal()' in auto_open and 'showTrialInstallCmd' not in auto_open
     assert "maybeAutoOpenInstallModal" in TRIAL_CHAT_HTML, "trial auto-open install behavior missing"
     assert "lastLocalSetupReady" in TRIAL_CHAT_HTML, "trial send readiness guard missing"
     assert "sr-only" in TRIAL_CHAT_HTML, "trial accessible either/or text missing"
@@ -1638,7 +1639,7 @@ def test_trial_chat_has_guided_install_ux():
     assert '<button id="sendbtn" onclick="doSend()" disabled>' in TRIAL_CHAT_HTML, "trial send button should default disabled before status loads"
     assert "Retry Command" in TRIAL_CHAT_HTML, "trial install command retry missing"
     assert "--setup-accent" in TRIAL_CHAT_HTML, "trial setup color variables missing"
-    assert "to reconnect the local workspace" in TRIAL_CHAT_HTML, "trial reconnect modal copy missing"
+    assert "Reconnect this computer" in TRIAL_CHAT_HTML
     assert "Uses sites where you are already signed in" not in TRIAL_CHAT_HTML, "trial must not imply existing-profile reuse"
     assert "Sites see your normal browser session" not in TRIAL_CHAT_HTML, "trial must not imply current-session reuse"
     assert "btn.disabled = !ready" in TRIAL_CHAT_HTML, "trial send button should be disabled semantically when setup is blocked"

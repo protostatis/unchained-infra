@@ -652,6 +652,49 @@ class TestWebTemplateContracts(unittest.TestCase):
         self.assertIn("cta.dataset.analyticsCta='landing_preview_'+s.id", web.LANDING_HTML)
         self.assertNotIn("landing_job_", web.LANDING_HTML)
 
+    def test_trial_initial_offline_and_reconnection(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js required for setup state transitions")
+        html = web.TRIAL_CHAT_HTML
+        start = html.index("function maybeAutoOpenInstallModal(")
+        end = html.index("async function syncTrialSlotStateFromServer", start)
+        installer = web.INSTALL_ONBOARD_HTML
+        runtime = html[start:end] + installer[
+            installer.index("function renderTrialConnection("):installer.index("function updateInstallAgentStatusUI(")
+        ] + """
+const assert = require('node:assert/strict');
+const nodes = {};
+function element(id) {
+  return nodes[id] ||= {style:{}, dataset:{}, contains:()=>false};
+}
+const document = {getElementById:element, querySelector:element};
+let lastLocalSetupReady=false, bridgeFailures=0, installModalDismissed=false,
+    installModalAutoShown=false, opens=0;
+function openInstallModal(){ opens++; element('install-modal').style.display='flex'; }
+function hideInstallModal(){ element('install-modal').style.display='none'; }
+function updateSendAvailability(){}
+function updateStatusPill(){}
+function trialInstallCommandLabel(){return 'Get terminal command';}
+function check(online, ready, count) {
+  updateAgentStatusUI({bridge_connected:online,chat_connected:false});
+  assert.equal(lastLocalSetupReady,ready);
+  assert.equal(opens,count);
+}
+check(false,false,1);
+check(false,false,1);
+check(true,true,1);
+check(false,true,1);
+check(false,false,2);
+for (const connected of [false,true,false]) {
+  renderTrialConnection(connected);
+  assert.equal(nodes['install-controls'].hidden,connected);
+  assert.equal(nodes['trial-ready'].hidden,!connected);
+}
+"""
+        result = subprocess.run([node, "-e", runtime], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_landing_reaches_the_desktop_app(self):
         # The landing page used to offer no way to install anything: every CTA pointed at
         # /trial, /first-look or /mcp. Download now opens the app's own page.

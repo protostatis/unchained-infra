@@ -28,13 +28,11 @@ import web_app.templates as templates
 from template_utils import inject_google_client_id
 from web_app.handlers import pages as pages_module
 
-# Captured before the workbench layer moved to static assets (P0.0). Recomputed when the
-# install modal's method cards gained ids, so their labels can follow the detected OS
-# ("macOS installer" / "Windows installer", "Terminal command" / "PowerShell command").
-# The three id attributes are the whole diff: scripts and styles are normalised out.
+# Updated for the shared signup and review screens, installer handoff links,
+# optional command panel and onboarding font. Both shell variants share this markup.
 BASE_MARKUP_SHA256 = {
-    "trial": "cf374f4788d6efee25fb0f8d0c5ebf8b7aa2032803d65e356a58930c5e087e94",
-    "workspace": "0eab31ad7da2e3748fe01bb56666f488b8d15092770e8caf6063f5c4e203fa25",
+    "trial": "f086c789797fbbb2cd24238f24ad670f2bd447340832de2e0187de7d0369f9ed",
+    "workspace": "174d4abe21769fffad8289b5866741906b118c62a95f8c6fdec9a466a97c5f45",
 }
 
 _STYLE_RE = re.compile(r"<style[^>]*>.*?</style>", re.DOTALL | re.IGNORECASE)
