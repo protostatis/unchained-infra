@@ -238,6 +238,15 @@ class DesktopPageTests(unittest.IsolatedAsyncioTestCase):
 
 
 class InstallPageMarkupTests(unittest.TestCase):
+    def test_trial_connection_targets_exist(self):
+        from web_app.templates import INSTALL_ONBOARD_HTML as html
+
+        hero = html.split('<section class="hero">', 1)[1].split('</section>', 1)[0]
+        for marker in ('class="kicker"', '<h1>', 'id="hero-sub"', 'id="hero-meta"'):
+            self.assertIn(marker, hero)
+        for target in ("install-controls", "trial-ready", "install-bridgestatus", "agree-box"):
+            self.assertEqual(html.count(f'id="{target}"'), 1)
+
     def test_landing_only_promotes_a_shipped_build(self):
         request = SimpleNamespace(query={"ui": "v4"}, cookies={}, path="/", method="GET")
         for enabled, artifact, expected in (

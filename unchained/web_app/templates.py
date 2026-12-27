@@ -11031,7 +11031,7 @@ function updateAgentStatusUI(data) {
 
   // Only smooth transient failures after a confirmed connection. New users
   // need setup on the first offline response, before the next 10s poll.
-  bridgeFailures = bridgeConnected ? 0 : bridgeFailures + 1;
+  bridgeFailures = bridgeConnected ? 0 : Math.min(bridgeFailures + 1, 2);
   const debouncedBridge = bridgeConnected || (lastLocalSetupReady && bridgeFailures === 1);
 
   const setupReady = debouncedBridge;
