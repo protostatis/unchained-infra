@@ -85,7 +85,7 @@ RUN pip install --no-cache-dir \
     "boto3>=1.34,<2.0" \
     "pypdf>=4.0" \
     "markdown-it-py>=3.0" \
-    "pyunbrowser==0.0.21"
+    "pyunbrowser==0.0.22"
 
 # Rhythm — event-driven SPA automation (copied by deploy.sh when available)
 COPY --chown=unchained:unchained rhythm/ rhythm/
