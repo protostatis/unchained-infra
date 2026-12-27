@@ -25136,6 +25136,7 @@ body.agent-only .hero{position:static;padding-top:0}
           </div>
           <div id="trial-ready" hidden>
             <a class="btn btn-primary" href="/trial">Run your first task &rarr;</a>
+            <button class="btn btn-ghost" id="trial-install-here" type="button" aria-controls="install-controls" aria-expanded="false" onclick="toggleTrialInstaller()">Install on this computer</button>
           </div>
         </section>
       </div>
@@ -25264,20 +25265,37 @@ async function triggerInstallClientUpdate() {
   }
 }
 
+function toggleTrialInstaller() {
+  const controls = document.getElementById('install-controls');
+  const toggle = document.getElementById('trial-install-here');
+  controls.hidden = !controls.hidden;
+  toggle.setAttribute('aria-expanded', String(!controls.hidden));
+  toggle.textContent = controls.hidden ? 'Install on this computer' : 'Hide installer';
+  if (!controls.hidden) document.getElementById('agree-box').focus();
+}
+
 function renderTrialConnection(connected) {
   const controls = document.getElementById('install-controls');
   const ready = document.getElementById('trial-ready');
+  const toggle = document.getElementById('trial-install-here');
+  // Account-level status can describe a different machine. Preserve a user's
+  // explicit choice to install here across subsequent online polls.
+  const installingHere = connected && toggle.getAttribute('aria-expanded') === 'true';
   const moveFocus = (connected ? controls : ready).contains(document.activeElement);
-  controls.hidden = connected;
+  controls.hidden = connected && !installingHere;
+  if (!connected) {
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.textContent = 'Install on this computer';
+  }
   ready.hidden = !connected;
   document.querySelector('.hero .kicker').textContent = connected ? 'Step 3 of 3' : 'Step 2 of 3';
-  document.querySelector('.hero h1').textContent = connected ? 'Your browser is ready.' : 'Install the local agent.';
+  document.querySelector('.hero h1').textContent = connected ? 'A browser is connected.' : 'Install the local agent.';
   document.getElementById('hero-sub').textContent = connected
-    ? 'Keep the local agent running while you use web chat.'
+    ? 'Your account has a connected browser. If it’s on another computer, you can also install the local agent here.'
     : 'Download and open the installer on this computer. This page will update when your browser connects.';
   document.getElementById('hero-meta').hidden = connected;
   document.getElementById('install-bridgestatus').textContent = connected ? 'Browser connected' : 'Waiting for connection';
-  if (moveFocus) (connected ? ready.querySelector('a') : document.getElementById('agree-box')).focus();
+  if (moveFocus && !installingHere) (connected ? ready.querySelector('a') : document.getElementById('agree-box')).focus();
 }
 
 function updateInstallAgentStatusUI(data) {
@@ -25493,6 +25511,7 @@ _ONBOARDING_STYLE = r"""<link href="https://fonts.googleapis.com/css2?family=Fam
   font:700 16px 'Familjen Grotesk',system-ui,sans-serif!important;padding:13px 20px!important;box-shadow:none
 }
 #install-modal .modal-installer,#trial-ready a{width:100%;margin-top:12px}
+#trial-install-here{display:block;margin:12px auto 0}
 #install-modal #command-toggle{display:block;margin:10px auto 0;background:none;color:var(--setup-soft);font:inherit;border:0;padding:10px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 #install-modal #command-panel[hidden]{display:none}
 #install-modal .modal-installer:hover,.shell .btn-primary:hover,#pending button:first-of-type:hover{filter:brightness(1.08)}

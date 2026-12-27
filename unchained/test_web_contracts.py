@@ -661,12 +661,13 @@ class TestWebTemplateContracts(unittest.TestCase):
         end = html.index("async function syncTrialSlotStateFromServer", start)
         installer = web.INSTALL_ONBOARD_HTML
         runtime = html[start:end] + installer[
-            installer.index("function renderTrialConnection("):installer.index("function updateInstallAgentStatusUI(")
+            installer.index("function toggleTrialInstaller("):installer.index("function updateInstallAgentStatusUI(")
         ] + """
 const assert = require('node:assert/strict');
 const nodes = {};
 function element(id) {
-  return nodes[id] ||= {style:{}, dataset:{}, contains:()=>false};
+  return nodes[id] ||= {style:{}, dataset:{}, contains:()=>false,focus(){},
+    getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v}};
 }
 const document = {getElementById:element, querySelector:element};
 let lastLocalSetupReady=false, bridgeFailures=0, installModalDismissed=false,
@@ -681,6 +682,11 @@ function check(online, ready, count) {
   assert.equal(lastLocalSetupReady,ready);
   assert.equal(opens,count);
 }
+updateAgentStatusUI({bridge_connected:false,chat_connected:true});
+assert.equal(nodes['download-banner'].style.display,'flex');
+assert.equal(lastLocalSetupReady,false);
+assert.equal(opens,0);
+bridgeFailures=0;
 check(false,false,1);
 check(false,false,1);
 check(true,true,1);
@@ -691,6 +697,14 @@ for (const connected of [false,true,false]) {
   assert.equal(nodes['install-controls'].hidden,connected);
   assert.equal(nodes['trial-ready'].hidden,!connected);
 }
+// A browser connected elsewhere must not prevent installing here.
+renderTrialConnection(true);
+toggleTrialInstaller();
+renderTrialConnection(true);
+assert.equal(nodes['install-controls'].hidden,false);
+assert.equal(nodes['trial-install-here']['aria-expanded'],'true');
+toggleTrialInstaller();
+assert.equal(nodes['install-controls'].hidden,true);
 """
         result = subprocess.run([node, "-e", runtime], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

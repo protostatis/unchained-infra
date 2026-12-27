@@ -244,8 +244,11 @@ class InstallPageMarkupTests(unittest.TestCase):
         hero = html.split('<section class="hero">', 1)[1].split('</section>', 1)[0]
         for marker in ('class="kicker"', '<h1>', 'id="hero-sub"', 'id="hero-meta"'):
             self.assertIn(marker, hero)
-        for target in ("install-controls", "trial-ready", "install-bridgestatus", "agree-box"):
-            self.assertEqual(html.count(f'id="{target}"'), 1)
+        panel = html.split('id="ready-panel">', 1)[1].split('</section>', 1)[0]
+        self.assertIn('class="card-lede"', panel)
+        for target in ("install-controls", "trial-ready", "trial-install-here", "install-agentstatus",
+                       "install-bridgestatus", "install-runtime-status", "agree-box"):
+            self.assertEqual(panel.count(f'id="{target}"'), 1)
 
     def test_landing_only_promotes_a_shipped_build(self):
         request = SimpleNamespace(query={"ui": "v4"}, cookies={}, path="/", method="GET")
