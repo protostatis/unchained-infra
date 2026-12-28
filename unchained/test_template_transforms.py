@@ -1316,7 +1316,12 @@ if (!select.options.some(option => option.value === select.value)) {
         self.assertIn("Sign in only to sites your task needs", templates.TRIAL_CHAT_HTML)
         self.assertNotIn("Uses sites where you are already signed in", templates.TRIAL_CHAT_HTML)
         self.assertNotIn("Sites see your normal browser session", templates.TRIAL_CHAT_HTML)
-        self.assertIn("Mode: <strong>Local CLI + your Chrome</strong>", templates.CLAUDE_CHAT_HTML)
+        for page in (templates.CLAUDE_CHAT_HTML, templates.CHAT_CODEX_HTML, templates.SETUP_HTML,
+                     templates.CHAT_GEMINI_HTML, templates.CHAT_CLAUDE_SDK_HTML, templates.TRIAL_CHAT_HTML):
+            self.assertIn('class="setup-brand"', page)
+            self.assertIn('class="login-card"', page)
+            self.assertIn('id="pending"', page)
+            self.assertIn('--setup-green:', page)
         self.assertIn("Unchained Chat", templates.CLAUDE_CHAT_HTML)
         self.assertIn('role="dialog" aria-modal="true"', templates.FIRST_LOOK_PREVIEW_HTML)
         self.assertIn("showSampleRun", templates.FIRST_LOOK_PREVIEW_HTML)

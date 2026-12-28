@@ -98,6 +98,7 @@ class TestWebRouteContracts(unittest.TestCase):
             ("GET", "/chat"),
             ("GET", "/trial"),
             ("GET", "/workspace"),
+            ("GET", "/workspace/"),
             ("GET", "/chat-gemini"),
             ("GET", "/first-look"),
             ("GET", "/first-look-preview"),
@@ -199,6 +200,36 @@ class TestHostedWorkspaceRouting(unittest.IsolatedAsyncioTestCase):
             GOOGLE_CLIENT_ID="client-id",
             inject_google_client_id=lambda html, _client_id: html,
         )
+
+    async def test_trial_callback_resumes_only_the_guided_installer(self):
+        from web_app.handlers import pages
+
+        core = self._core({"user_id": "funded"})
+        with patch.object(pages, "_core", return_value=core), \
+                patch.object(pages, "_has_received_hosted_credit", new=AsyncMock(return_value=True)):
+            for target, expected in (
+                ("/install?ref=signup&setup=trial&private=drop", "/install?ref=signup&setup=trial"),
+                ("/install?setup=agent", "/workspace"),
+                ("/install?setup=trial&setup=agent", "/workspace"),
+                ("//other.example/install?setup=trial", "/workspace"),
+                ("/workspace", "/workspace"),
+            ):
+                with self.subTest(target=target), self.assertRaises(aiohttp_web.HTTPFound) as raised:
+                    await pages.handle_trial_page(SimpleNamespace(query={"next": target}))
+                self.assertEqual(raised.exception.headers["Location"], expected)
+
+    async def test_trial_installer_callback_with_pending_session(self):
+        from web_app.handlers import pages
+
+        request = SimpleNamespace(query={"next": "/install?setup=trial", "auth_pending": "1"})
+        # Pending accounts without a key need the review screen. A trial user
+        # with an active key already has authenticated trial access via /auth/me.
+        with patch.object(pages, "_core", return_value=self._core(None)):
+            self.assertEqual((await pages.handle_trial_page(request)).status, 200)
+        core = self._core({"user_id": "trial", "pending": True, "user_type": "trial"})
+        with patch.object(pages, "_core", return_value=core), self.assertRaises(aiohttp_web.HTTPFound) as raised:
+            await pages.handle_trial_page(request)
+        self.assertEqual(raised.exception.headers["Location"], "/install?setup=trial")
 
     async def test_funded_trial_request_redirects_to_workspace(self):
         from web_app.handlers import pages
@@ -685,7 +716,9 @@ function check(online, ready, count) {
 updateAgentStatusUI({bridge_connected:false,chat_connected:true});
 assert.equal(nodes['download-banner'].style.display,'flex');
 assert.equal(lastLocalSetupReady,false);
-assert.equal(opens,0);
+assert.equal(opens,1);
+installModalAutoShown=false;
+opens=0;
 bridgeFailures=0;
 check(false,false,1);
 check(false,false,1);
@@ -693,14 +726,14 @@ check(true,true,1);
 check(false,true,1);
 check(false,false,2);
 for (const connected of [false,true,false]) {
-  renderTrialConnection(connected);
+  renderInstallConnection(connected,true);
   assert.equal(nodes['install-controls'].hidden,connected);
   assert.equal(nodes['trial-ready'].hidden,!connected);
 }
 // A browser connected elsewhere must not prevent installing here.
-renderTrialConnection(true);
+renderInstallConnection(true,true);
 toggleTrialInstaller();
-renderTrialConnection(true);
+renderInstallConnection(true,true);
 assert.equal(nodes['install-controls'].hidden,false);
 assert.equal(nodes['trial-install-here']['aria-expanded'],'true');
 toggleTrialInstaller();

@@ -8,7 +8,7 @@ import logging
 import os
 import re
 from html import escape
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode
 
 from aiohttp import web
 
@@ -296,10 +296,22 @@ async def handle_install_page(request: web.Request) -> web.Response:
     guided_setup = setup in ("trial", "agent")
     if guided_setup:
         return_params["setup"] = setup
+    if setup == "agent" and request.query.get("return_to") in (
+        "codex-cli", "codex-sdk", "opencode-cli", "setup", "chat-gemini", "chat-claude", "mcp",
+    ):
+        return_params["return_to"] = request.query["return_to"]
+        if return_params["return_to"] == "setup" and request.query.get("provider") in (
+            "gemini", "claude-sdk", "codex-sdk", "codex-cli",
+        ):
+            return_params["provider"] = request.query["provider"]
     install_return_path = "/install"
     if return_params:
         install_return_path = f"/install?{urlencode(return_params)}"
-    html = core.inject_google_client_id(core.INSTALL_ONBOARD_HTML, core.GOOGLE_CLIENT_ID)
+    html = core.INSTALL_ONBOARD_HTML
+    if setup == "trial":
+        # The same path is used for initial sign-in and an expired download session.
+        html = html.replace("/local?next=", "/trial?next=")
+    html = core.inject_google_client_id(html, core.GOOGLE_CLIENT_ID)
     # Sign-in must come back to /install with the acquisition params intact; the placeholders
     # have to be substituted before the response is built (they used to sit after it).
     # Acquisition values are allowlisted to [A-Za-z0-9._:-] upstream, but the JS one is
@@ -594,7 +606,18 @@ async def handle_trial_page(request: web.Request) -> web.Response:
     core = _core()
     core._track_page_view(request)
     auth_info = core._authenticate(request)
-    if auth_info and not core._is_pending_user(auth_info):
+    # A provider callback reloads this page with a cookie. Resume the exact
+    # installer before the funded-account redirect. Never redirect to raw next.
+    query = getattr(request, "query", {})
+    if auth_info and not query.get("auth_error"):
+        target = query.get("next", "")
+        if target.startswith("/install?"):
+            params = parse_qs(target.partition("?")[2])
+            if params.get("setup") == ["trial"]:
+                campaign = {k: params[k][0] for k in ("ref", "utm_source", "utm_medium", "utm_campaign", "task")
+                            if k in params and re.fullmatch(r"[A-Za-z0-9._:-]{1,96}", params[k][0])}
+                raise web.HTTPFound("/install?" + urlencode({**campaign, "setup": "trial"}))
+    if auth_info and not query.get("auth_error") and not core._is_pending_user(auth_info):
         funded = await _has_received_hosted_credit(core, auth_info)
         if funded is None:
             raise web.HTTPServiceUnavailable(
