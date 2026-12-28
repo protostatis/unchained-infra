@@ -19324,6 +19324,7 @@ body.first-look-canvas #topbar .nav{
 }
 body.first-look-canvas #topbar .left{display:none!important}
 body.first-look-canvas #topbar .nav{right:0;padding:6px!important}
+body.first-look-canvas #connector-note{display:none}
 body.first-look-canvas #topbar .nav a{
   background:rgba(255,255,255,0.035)!important;
 }
@@ -19480,7 +19481,17 @@ body.first-look-canvas .install-nudge{border-radius:14px!important;background:rg
   body.first-look-canvas #preview-note,body.first-look-canvas .steps-wrap{display:none!important}
 }
 @media (max-width: 640px){
-  body.first-look-canvas #topbar .nav{max-width:calc(100vw - 20px);overflow:auto;flex-wrap:nowrap;justify-content:flex-start}
+  /* Reserve a row so the installation note never covers the shared browser. */
+  body.first-look-canvas #topbar{position:static;height:auto!important}
+  body.first-look-canvas #topbar .nav{
+    position:static;width:100%;max-width:none;align-items:center;justify-content:space-between;
+    padding:8px 12px!important;border-radius:0!important;overflow:visible;
+  }
+  body.first-look-canvas #connector-note{display:block;color:#e1e7ef;font-size:13px;line-height:1.35}
+  body.first-look-canvas #topbar .nav #browser-cta{
+    flex:none;display:flex;align-items:center;min-height:44px;white-space:nowrap;
+    color:#f0d58b;font-size:13px!important;padding:6px 10px!important;
+  }
   body.first-look-canvas #topbar .nav a[href="/"]{display:none!important}
   body.first-look-canvas #model-notice{display:none!important}
   body.first-look-canvas #live-window-bar{top:10px}
@@ -19953,7 +19964,8 @@ body{
     </div>
     <div class="nav">
       <a href="/">Home</a>
-      <a id="browser-cta" href="/trial">Set up web chat</a>
+      <span id="connector-note">To use sites you sign into, install Unchained Connector on your Mac or Windows PC.</span>
+      <a id="browser-cta" href="/trial">Get Unchained</a>
     </div>
   </div>
 

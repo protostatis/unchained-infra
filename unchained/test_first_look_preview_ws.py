@@ -1139,6 +1139,16 @@ class TestFirstLookPreviewClientJsShape(unittest.TestCase):
         self.assertIn("wrap.classList.add('preview-has-frame')", html)
         self.assertIn("wrap.classList.remove('preview-has-frame')", html)
 
+    def test_mobile_install_guidance_is_outside_hidden_demo_hints(self):
+        html = self._preview_html()
+        topbar = html.split('<div id="topbar">', 1)[1].split('<div id="model-notice"', 1)[0]
+        self.assertIn('id="browser-cta" href="/trial">Get Unchained</a>', topbar)
+        self.assertIn('id="connector-note">To use sites you sign into, install Unchained Connector', topbar)
+        mobile = html.split('body.first-look-canvas #connector-note{display:none}', 1)[1]
+        mobile = mobile.split('@media (max-width: 640px)', 1)[1].split('@media (max-width: 420px)', 1)[0]
+        self.assertIn('body.first-look-canvas #connector-note{display:block', mobile)
+        self.assertIn('body.first-look-canvas #topbar{position:static', mobile)
+
     def test_new_chat_control_lives_with_chat_toggle(self):
         html = self._preview_html()
         topbar = html.split('<div id="topbar">', 1)[1].split('<div id="model-notice"', 1)[0]
