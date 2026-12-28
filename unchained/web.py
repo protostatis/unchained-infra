@@ -598,6 +598,12 @@ _ANALYTICS_SERVER_ONLY_EVENTS = frozenset(
     {
         "page_view",
         "signup_created",
+        "install_token_issued",
+        "installer_download_start",
+        "agent_zip_download_start",
+        "desktop_download_start",
+        "install_claim_approve",
+        "install_bootstrap_success",
         "workspace_bridge_online",
         "workspace_bridge_offline",
         "workspace_task_accepted",

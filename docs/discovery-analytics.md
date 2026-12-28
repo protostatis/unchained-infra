@@ -1,5 +1,34 @@
 # Discovery and first-task measurement
 
+## Signup and installation
+
+Admins can request `GET /admin/analytics/funnel?funnel=onboarding&days=28`
+(1–90 days). The report splits first observed registrations in range at
+2026-12-27 00:00 UTC, a calendar boundary for the setup changes. It does
+not identify the exact build that a visitor saw. Compare `closed` accounts
+with seven full days of follow-up. `open` accounts still have time to
+activate. An empty group provides no evidence of a change in conversion.
+
+Each outcome counts an account once in the seven days starting at signup.
+Outcomes overlap and can occur in different orders. `installer_page` is a
+signed-in `/install` view. A token can be issued without running a command,
+and a download request does not prove the file opened. Claim approval and
+bootstrap are separate server events. `browser_seen_online` means an
+authenticated status check saw a personal browser on the account, possibly
+on another computer. `task_completed` requires a matching accepted run,
+tool result and output for the same account. Bridge and task telemetry began
+in December; absent historical signals are inconclusive. Anonymous desktop
+downloads cannot be linked to a later account. Bot filtering applies at
+signup only, because a legitimate installer may use a command-line client.
+Automated requests on signed-in accounts can still raise page and download
+counts. Check those against bootstrap and browser connection counts before
+interpreting an increase as adoption. Use signups as the denominator.
+
+Google button clicks are observed client events only. Cross-origin sign-in
+UI can prevent observation. Use `auth_google_attempt` for credential submissions.
+
+## Discovery
+
 `GET /admin/analytics/funnel?funnel=discovery&days=28` returns aggregate counts
 to authenticated admins. The range is 1–90 days. Start with both flags off;
 the measurements are independent of the experiments. There is no backfill of

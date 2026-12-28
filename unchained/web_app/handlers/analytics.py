@@ -114,8 +114,9 @@ async def handle_admin_analytics_funnel(request: web.Request) -> web.Response:
     core = _core()
     if not _is_admin(request):
         return web.json_response({"error": "Admin access required"}, status=403)
-    raw_days = str(request.query.get("days", "7")).strip() or "7"
     funnel = str(request.query.get("funnel", "auth_inline_gsi")).strip() or "auth_inline_gsi"
+    default_days = "28" if funnel == "onboarding" else "7"
+    raw_days = str(request.query.get("days", default_days)).strip() or default_days
     raw_exclude_registered = str(request.query.get("exclude_registered", "1")).strip().lower()
     try:
         days = max(1, min(90, int(raw_days)))
@@ -123,6 +124,9 @@ async def handle_admin_analytics_funnel(request: web.Request) -> web.Response:
         return web.json_response({"error": "days must be an integer"}, status=400)
     exclude_registered = raw_exclude_registered not in {"0", "false", "no", "off"}
     try:
+        if funnel == "onboarding":
+            from web_app.onboarding_report import onboarding_report
+            return web.json_response(await asyncio.to_thread(onboarding_report, core._analytics, days))
         if funnel == "discovery":
             from web_app.discovery_report import discovery_report
             # Registration is an outcome, not an exclusion for these cohorts.

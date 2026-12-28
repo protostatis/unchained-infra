@@ -304,7 +304,8 @@ class InstallPageMarkupTests(unittest.TestCase):
         from web_app.templates import INSTALL_ONBOARD_HTML as html
 
         self.assertIn("No agent, no terminal", html)
-        self.assertIn("different clients", html)
+        self.assertIn("Choose one download", html)
+        self.assertIn("For web chat or developer tools, install Unchained Connector", html)
 
 
 if __name__ == "__main__":

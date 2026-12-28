@@ -1278,12 +1278,12 @@ if (!select.options.some(option => option.value === select.value)) {
         self.assertIn("Prepare a portal update", templates.LANDING_HTML)
         self.assertIn("Prepared result", templates.LANDING_HTML)
         self.assertIn("decision-tree", templates.LANDING_HTML)
-        self.assertIn("Watch a browser task", templates.LANDING_HTML)
-        self.assertIn("Open a local browser workspace", templates.LANDING_HTML)
-        self.assertIn("Sign up &amp; install local agent", templates.LANDING_HTML)
+        self.assertIn("Try it online", templates.LANDING_HTML)
+        self.assertIn("Choose <em>one download.", templates.LANDING_HTML)
+        self.assertIn("Sign in to install the connector", templates.LANDING_HTML)
         self.assertIn('href="/web/download-desktop" data-analytics-cta="landing_desktop_start"', templates.LANDING_HTML)
         self.assertIn("A local browser workspace for a <em>supported AI path.</em>", templates.LANDING_HTML)
-        self.assertIn("Search public sources &mdash; no install", templates.LANDING_HTML)
+        self.assertIn("Try selected public sites online without a download", templates.LANDING_HTML)
         self.assertIn(
             'data-analytics-cta="landing_connect_chrome_nav">Open workspace</a>',
             templates.LANDING_HTML,
@@ -1311,7 +1311,9 @@ if (!select.options.some(option => option.value === select.value)) {
         self.assertNotIn("Signing up as: <strong>Trial</strong>", templates.TRIAL_CHAT_HTML)
         self.assertNotIn("Signing up as: <strong>Claude</strong>", templates.CLAUDE_CHAT_HTML)
         self.assertIn("Start your free trial", templates.TRIAL_CHAT_HTML)
-        self.assertIn("After signing in, install the local agent", templates.TRIAL_CHAT_HTML)
+        self.assertIn("After signing in, install Unchained Connector", templates.TRIAL_CHAT_HTML)
+        self.assertIn('aria-current="step">Install connector', templates.TRIAL_CHAT_HTML)
+        self.assertNotIn("Unlock Full Browser", templates.FIRST_LOOK_PREVIEW_HTML)
         self.assertIn("Separate Chrome workspace", templates.TRIAL_CHAT_HTML)
         self.assertIn("Sign in only to sites your task needs", templates.TRIAL_CHAT_HTML)
         self.assertNotIn("Uses sites where you are already signed in", templates.TRIAL_CHAT_HTML)

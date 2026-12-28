@@ -1171,7 +1171,7 @@ class TestFirstLookPreviewClientJsShape(unittest.TestCase):
         self.assertIn("const hardUnavailable = sending || !agentId || !sharedBrowserReady;", availability)
         self.assertIn("send.disabled = hardUnavailable;", availability)
         self.assertIn("hardUnavailable || quotaExhausted", availability)
-        self.assertIn("send.title = 'Guest runs used up. Start a free trial.';", availability)
+        self.assertIn("send.title = 'Guest runs used up. Install the connector to try web chat.';", availability)
         self.assertIn(
             '#sendbtn:disabled,#sendbtn[aria-disabled="true"]{opacity:0.4;cursor:not-allowed}',
             html,
@@ -1185,7 +1185,9 @@ class TestFirstLookPreviewClientJsShape(unittest.TestCase):
         self.assertIn('href="/trial"', quota_copy)
         self.assertNotIn("showQuotaModal()", quota_copy)
         self.assertIn('id="quota-bar" role="status" aria-live="polite"', html)
-        self.assertIn("const trialLink = document.querySelector('#quota-bar a[href=\"/trial\"]');", html)
+        self.assertIn("Sign in and install Unchained Connector", quota_copy)
+        # Campaign parameters are appended before the CTA receives focus.
+        self.assertIn("const trialLink = document.querySelector('#quota-bar a[href^=\"/trial\"]');", html)
         send_guard = html.split("async function doSend() {", 1)[1].split(
             "const message =", 1
         )[0]
