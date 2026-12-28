@@ -28,11 +28,11 @@ import web_app.templates as templates
 from template_utils import inject_google_client_id
 from web_app.handlers import pages as pages_module
 
-# Updated for the shared signup and review screens, installer handoff links,
-# optional command panel and onboarding font. Both shell variants share this markup.
+# Both shells share the connector signup copy, initial connection state,
+# three-step setup dialog and online demo link.
 BASE_MARKUP_SHA256 = {
-    "trial": "f086c789797fbbb2cd24238f24ad670f2bd447340832de2e0187de7d0369f9ed",
-    "workspace": "174d4abe21769fffad8289b5866741906b118c62a95f8c6fdec9a466a97c5f45",
+    "trial": "31abb7f6d61539bb4a4ec3d5701d52f22443c7b9da75a53e0c0c6a671593ca7b",
+    "workspace": "4197e2d3aa8e052f0161744bff9f4f2d45a0a00348c53658af259bf8145ce203",
 }
 
 _STYLE_RE = re.compile(r"<style[^>]*>.*?</style>", re.DOTALL | re.IGNORECASE)

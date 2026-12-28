@@ -20,6 +20,9 @@ tool result and output for the same account. Bridge and task telemetry began
 in December; absent historical signals are inconclusive. Anonymous desktop
 downloads cannot be linked to a later account. Bot filtering applies at
 signup only, because a legitimate installer may use a command-line client.
+Automated requests on signed-in accounts can still raise page and download
+counts. Check those against bootstrap and browser connection counts before
+interpreting an increase as adoption. Use signups as the denominator.
 
 Google button clicks are observed client events only. Cross-origin sign-in
 UI can prevent observation. Use `auth_google_attempt` for credential submissions.

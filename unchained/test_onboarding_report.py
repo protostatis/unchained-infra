@@ -72,9 +72,20 @@ class OnboardingReportTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("reserved", error)
 
     def test_historical_inferred_click_is_not_a_click(self):
-        row = dict(event="google_signin_click", route="/trial", route_effective="/trial",
-                   gate_type="", cta_id="", meta={"inferred": True})
+        self.record("google_signin_click", route="/trial", meta={"inferred": True})
+        row, = self.store._load_window_rows(CHANGE)
+        self.assertEqual(row["meta"], {"inferred": True})
         self.assertEqual(self.store._step_for_event("auth_inline_gsi", row), "")
+
+    def test_legacy_metadata_is_normalized_before_funnel_classification(self):
+        self.record("auth_google_attempt", route="/trial")
+        for raw in ("null", "[]", '"text"', "{invalid"):
+            with self.subTest(raw=raw):
+                with self.store._conn_ctx() as conn:
+                    conn.execute("UPDATE analytics_events SET meta_json = ?", (raw,))
+                row, = self.store._load_window_rows(CHANGE)
+                self.assertEqual(row["meta"], {})
+                self.assertEqual(self.store._step_for_event("auth_inline_gsi", row), "auth_google_attempt")
 
     async def test_admin_only_and_default_window(self):
         req = SimpleNamespace(query={"funnel": "onboarding"})
