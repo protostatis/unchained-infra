@@ -703,7 +703,7 @@ class AnalyticsStore:
             if event in {"login_gate_visible", "gate_shown"}:
                 if gate_type in {"", "inline_gsi", "inline", "gsi"} or route in AUTH_INLINE_GSI_ROUTES:
                     return "login_gate_visible"
-            if event in {"google_signin_click", "gsi_click"}:
+            if event in {"google_signin_click", "gsi_click"} and not meta.get("inferred"):
                 return "google_signin_click"
             if event == "auth_google_attempt":
                 return "auth_google_attempt"

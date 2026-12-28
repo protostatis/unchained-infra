@@ -298,7 +298,7 @@ _ANALYTICS_CLIENT_SNIPPET = r"""<script data-uc-analytics-client>
 
   function watchWarnings(){
     var nodes = document.querySelectorAll(
-      '#loginerr,[id*="error"],[id*="warn"],[class*="error"],[class*="warn"],.status,.notice'
+      '#loginerr,[id*="error"],[id*="warn"],[class*="error"],[class*="warn"],[role="alert"]'
     );
     for(var i = 0; i < nodes.length; i++){
       var node = nodes[i];

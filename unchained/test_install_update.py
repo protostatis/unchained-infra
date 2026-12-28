@@ -1216,7 +1216,7 @@ def _assert_native_installer_first_contract(
     assert _TERMINAL_COMMAND_CTA in terminal_banner, template_name
     assert 'onclick=' not in installer_banner, template_name
     assert not re.search(r"\sdownload(?:\s|=|>)", installer_banner), template_name
-    assert ">Open native installer</a>" in banner, template_name
+    assert (">Set up Unchained Connector</a>" if setup == "trial" else ">Open native installer</a>") in banner, template_name
     assert "or use the terminal command" in banner, template_name
 
     modal_end = markup.index('<div id="chat">', modal_start)
@@ -1224,7 +1224,10 @@ def _assert_native_installer_first_contract(
     assert modal.index(_NATIVE_INSTALL_CTA) < modal.index('id="command-toggle"')
     assert modal.index('id="command-panel" hidden') < modal.index(_TERMINAL_COMMAND_CTA)
     assert 'aria-expanded="false" aria-controls="command-panel"' in modal
-    assert 'Open Windows installer' in markup and 'Open macOS installer' in markup
+    if setup == "trial":
+        assert 'Continue to Windows download' in markup and 'Continue to macOS download' in markup
+    else:
+        assert 'Open Windows installer' in markup and 'Open macOS installer' in markup
 
     native_links = re.findall(
         rf'<a\b[^>]*{re.escape(_NATIVE_INSTALL_CTA)}[^>]*>',
@@ -1424,9 +1427,9 @@ def test_setup_html_has_status_and_install_banner():
     assert 'id="setup-bridgestatus"' in SETUP_HTML, "setup bridge status pill missing"
     assert 'id="setup-download-banner"' in SETUP_HTML, "setup install banner missing"
     assert 'id="setup-banner-connect"' in SETUP_HTML, "setup install route link missing"
-    assert "Download Agent Installer" in SETUP_HTML, "setup installer label missing"
+    assert "Set up Unchained Connector" in SETUP_HTML, "setup installer label missing"
     assert "download" in SETUP_HTML.lower(), "setup download label missing"
-    assert SETUP_HTML.index('id="setup-banner-curl"') < SETUP_HTML.index('id="setup-banner-connect"'), "setup curl action should come before connect"
+    assert SETUP_HTML.index('id="setup-banner-connect"') < SETUP_HTML.index('id="setup-banner-curl"'), "recommend installer before terminal"
     assert "showSetupInstallCmd" in SETUP_HTML, "setup curl modal open function missing"
     assert "copySetupInstallCmd" in SETUP_HTML, "setup curl copy function missing"
     print("  SETUP_HTML has status pills + installer banner")
@@ -1599,7 +1602,7 @@ def test_gemini_chat_has_install_banner():
     assert "bridge offline" in CHAT_GEMINI_HTML, "legacy chat bridge offline label missing"
     assert 'id="download-banner"' in CHAT_GEMINI_HTML, "legacy chat install banner missing"
     assert "download" in CHAT_GEMINI_HTML.lower(), "legacy chat download option missing"
-    assert "Download Agent Installer" in CHAT_GEMINI_HTML, "legacy chat native installer option missing"
+    assert "Set up Unchained Connector" in CHAT_GEMINI_HTML, "provider chat installer option missing"
     assert "showBannerInstall" in CHAT_GEMINI_HTML, "legacy chat install modal function missing"
     print("  CHAT_GEMINI_HTML has installer banner + curl modal")
 

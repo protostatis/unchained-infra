@@ -87,7 +87,9 @@ def workspace_context(core, request, auth, bridge):
     headers = getattr(request, "headers", {})
     sid = headers.get("X-Unchained-Analytics-Session", "")
     route = headers.get("X-Unchained-Analytics-Route", "")
-    if not _SESSION_ID.fullmatch(sid) or route not in ("/trial", "/workspace", "/local"):
+    if not _SESSION_ID.fullmatch(sid) or route not in (
+        "/trial", "/workspace", "/local", "/install", "/setup", "/chat-claude", "/chat-gemini",
+    ):
         return None
     page = headers.get("X-Unchained-Analytics-Page-View", "")
     if not re.fullmatch(r"pv-[a-z0-9]{6,14}-[a-f0-9]{8}", page):

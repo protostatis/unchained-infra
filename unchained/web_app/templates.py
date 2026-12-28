@@ -7144,19 +7144,19 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
 <section class="hero">
   <div class="hero-tag">Unchained drives. You navigate.</div>
   <h1>You command. <em>Your AI runs the browser.</em></h1>
-  <p class="hero-sub">Unchained runs multi-step browser tasks in a dedicated Chrome workspace on your computer &mdash; you review the result and keep the final send, buy, or submit. For public-web research with no install, use SearchAgentSky &mdash; same family, lighter touch.</p>
+  <p class="hero-sub">Give Unchained a task, like comparing orders across two stores. It works through the websites &mdash; you review the result and keep the final send, buy, or submit.</p>
   <div class="hero-console" id="hero-console">
     <div class="console-bar"><span class="led"></span><span class="console-title">task &middot; workspace://local</span><span class="console-status" id="console-status">ready</span></div>
     <div class="console-line"><span class="prompt">&#9656;</span><span class="console-type" id="console-type"></span><span class="caret" id="console-caret"></span></div>
     <div class="console-steps" id="console-steps"></div>
     <span class="sr-only" id="console-live">Example browser task console: Unchained types a task, runs the browser steps, and prepares a result for your review.</span>
   </div>
-  <div class="hero-actions">__LANDING_PRIMARY_ACTION__<a href="https://searchagentsky.com/?ref=unchained-hero-public&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_public_search_hero">Search public sources &mdash; no install</a></div>
-  <p class="hero-fit">You set the outcome and boundaries. Unchained handles the browser steps. You review the result.</p>
+  <div class="hero-actions">__LANDING_PRIMARY_ACTION__</div>
+  <p class="hero-fit">To work on sites you sign into, install Unchained Desktop or the web connector on your computer. Try selected public sites online without a download.</p>
   <a class="scroll-hint" href="#fit">Choose the right path</a>
 </section>
 <section class="section" id="fit">
-  <div class="section-label">One system, two jobs</div><h2 class="section-title">Do not install anything for a <em>public-web answer.</em></h2><p class="section-desc">The local connector should earn its setup. Start with the lightest product that can finish the task.</p>
+  <div class="section-label">One system, two jobs</div><h2 class="section-title">When do I need <em>a download?</em></h2><p class="section-desc">Search public sources online. Install Unchained to work across sites that need your sign-in and keep those sessions between tasks.</p>
   <div class="fit-grid">
     <article class="fit-card"><div class="path-eyebrow">No setup</div><h3>Need a cited answer from public sources?</h3><p>SearchAgentSky searches live public pages, builds a cited answer, and lets you publish or share the result. It runs in the browser with no local client.</p><ul><li>Current public-web research</li><li>Source-backed comparisons</li><li>Shareable cited answers</li></ul><a class="rec-cta secondary" href="https://searchagentsky.com/?ref=unchained-fit-public&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_public_search_fit">Use SearchAgentSky &rarr;</a></article>
     <article class="fit-card unchained"><div class="path-eyebrow">Local connector when needed</div><h3>Need a browser session that can stay signed in and take steps?</h3><p>The guided Unchained path opens its own Chrome workspace on your computer. Sign in there only to sites the job needs, then let a supported AI path navigate, collect, compare, or prepare browser actions.</p><ul><li>Dedicated local Chrome workspace for the guided trial</li><li>Use Unchained web chat or a supported Claude, Codex, OpenCode, or MCP path</li><li>Start read-only and keep final send, purchase, or submit actions with you</li></ul><a class="rec-cta" href="#calculator" data-analytics-cta="landing_see_chrome_jobs">See when it is worth connecting &rarr;</a></article>
@@ -7175,7 +7175,7 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
       <div><div class="panel-label">You review</div><div class="review-list" id="review-list"></div></div>
       <div><div class="panel-label">Prepared result</div><div class="output-list" id="output-list"></div></div>
       <div class="profile-note" id="profile-note"></div>
-      <a class="preview-cta" id="preview-cta" href="/trial">Open local browser workspace &rarr;</a>
+      <a class="preview-cta" id="preview-cta" href="/trial">Set up web chat &rarr;</a>
     </aside>
   </div>
   <div class="artifact-foot">No fake time estimates. The useful question is what the agent prepares, where you review, and what stays under your control.</div>
@@ -7184,29 +7184,29 @@ LANDING_V4_HTML = r"""<!DOCTYPE html>
 <section class="section reveal" id="capability"><div class="section-label">Why connect</div><h2 class="section-title">A local browser workspace for a <em>supported AI path.</em></h2><p class="section-desc">The value is not another public-web answer. It is giving the workflow a browser session that can stay signed in and take steps on your computer.</p><div class="flow-grid"><div class="flow-card"><div class="num">Session</div><h3>A dedicated Chrome workspace</h3><p>The guided path uses its own on-machine Chrome data directory, so the workspace can retain its sign-in state between runs.</p></div><div class="flow-card"><div class="num">Choice</div><h3>Your supported agent path</h3><p>Use the guided Unchained web experience or a supported Claude, Codex, OpenCode, or MCP client.</p></div><div class="flow-card"><div class="num">Control</div><h3>Your stop point</h3><p>Quit the local agent to stop browser automation, and keep final send, purchase, and submit actions with you.</p></div><div class="flow-card"><div class="num">Output</div><h3>A result you can inspect</h3><p>Ask for a linked shortlist, status report, comparison, or prepared browser change rather than a vague automation run.</p></div></div></section>
 <section class="section reveal" id="start" data-desktop="__LANDING_DESKTOP_AVAILABLE__">
   <div class="section-label">Get started</div>
-  <h2 class="section-title">Choose where to <em>run your first task.</em></h2>
-  <p class="section-desc"><a style="color:var(--agent)" href="/first-look?ref=unchained-start-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_first_look_start">Watch a browser task &rarr;</a> No installation required.</p>
-  <div class="decision-tree"><div class="path-grid" id="setup-paths">
+  <h2 class="section-title">Choose <em>one download.</em></h2>
+  <p class="section-desc">You only need one app on the computer that will run your tasks. <a style="color:var(--agent)" href="/first-look?ref=unchained-start-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_first_look_start">Try the online demo &rarr;</a> No installation required.</p>
+  <div class="decision-tree"><div class="path-grid" id="setup-paths" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))">
     <div class="path-card recommended" id="web-path">
-      <div class="path-eyebrow">Web workspace</div>
-      <h3>Open a local browser workspace</h3>
-      <p>Sign in, install the local agent on this computer, then run your first task from web chat.</p>
+      <div class="path-eyebrow">Chat on the web</div>
+      <h3>Unchained Connector</h3>
+      <p>Sign in here, then install the connector. It opens a separate Chrome window for your tasks. Sign into the sites you need there.</p>
       <ul><li>Dedicated Unchained Chrome workspace on macOS or Windows</li><li>No Claude, Codex, or OpenCode CLI required for the guided trial</li></ul>
-      <a class="rec-cta" href="/trial?ref=unchained-start-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_connect_chrome_start">Sign up &amp; install local agent &rarr;</a>
+      <a class="rec-cta" href="/trial?ref=unchained-start-chrome&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_connect_chrome_start">Sign in to install the connector &rarr;</a>
     </div>
-    <div class="path-card">
-      <div class="path-eyebrow">Developers</div><h3>Use MCP / CLI</h3>
+  </div></div>
+    <details class="path-card" style="margin-top:1rem">
+      <summary style="cursor:pointer;padding:.75rem 0">Developer integrations &middot; MCP / CLI</summary>
       <p>Connect browser tools to the AI client you already use.</p>
       <div class="path-links"><a href="/local">Claude CLI</a><a href="/local?provider=codex-cli">Codex CLI</a><a href="/local?provider=opencode-cli">OpenCode CLI</a></div>
       <a class="rec-cta secondary" href="/mcp?ref=unchained-start-mcp&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" data-analytics-cta="landing_mcp_start">Set up MCP / CLI &rarr;</a>
-    </div>
-  </div></div>
+    </details>
   <template id="mac-path">
     <div class="path-card recommended">
       <div class="path-eyebrow">Recommended for Apple silicon</div>
-      <h3>Desktop app for Mac</h3>
+      <h3>Unchained Desktop for Mac</h3>
       <p>Keep chat and its browser in one window. Open the app, choose Connect, then sign in and approve in your browser.</p>
-      <ul><li>Apple silicon &middot; macOS 13+ &middot; Beta</li><li>No separate local agent required</li></ul>
+      <ul><li>Apple silicon &middot; macOS 13+ &middot; Beta</li><li>Browser included. No separate connector required.</li></ul>
       <a class="rec-cta" href="/web/download-desktop" data-analytics-cta="landing_desktop_start">Download for macOS &darr;</a>
     </div>
   </template>
@@ -7220,8 +7220,6 @@ if ($('start').dataset.desktop === 'yes' && macVisitor) {
   $('web-path').classList.remove('recommended');
   $('web-path').querySelector('.rec-cta').classList.add('secondary');
   $('setup-paths').prepend($('mac-path').content);
-} else {
-  $('setup-paths').style.gridTemplateColumns = 'repeat(auto-fit,minmax(min(100%,22rem),1fr))';
 }
 const SCENARIOS=[
   {id:'dashboard',label:'Read an account dashboard',hint:'Signed-in metrics, exceptions, linked summary',tip:'local Chrome workspace → account pages → status brief',url:'workspace://local/account-dashboard',prompt:'Open my signed-in account dashboard, collect the current metrics and exceptions, and prepare a linked status summary.',steps:['Open the local Chrome workspace','Sign in to the account if needed','Navigate the dashboard sections','Collect and check the requested fields','Prepare a linked summary'],review:['Confirm the correct account and date range','Check flagged exceptions','Keep the task read-only'],output:['Current metric table','Exception list','Links back to the account pages'],note:'This is worth connecting when the source requires a site login and a browser session that can keep its state locally.',href:'/trial?ref=unchained-preview-dashboard&utm_source=unchainedsky&utm_medium=product&utm_campaign=landing_value_prop_v1',cta:'Open local workspace'},
@@ -7247,16 +7245,16 @@ function normalizeLandingRoute(value){const fallback='/trial';if(!value)return f
 # Only the primary action differs; keep the existing secondary paths in both arms.
 LANDING_WORKSPACE_FIRST_HTML = LANDING_V4_HTML.replace(
     "__LANDING_PRIMARY_ACTION__",
-    '<a href="/trial?ref=unchained-hero-workspace&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_workspace_hero">Open local workspace &rarr;</a>',
+    '<a href="/trial?ref=unchained-hero-workspace&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_workspace_hero">Sign in to install the connector &rarr;</a>',
 )
 LANDING_DEMO_FIRST_HTML = LANDING_V4_HTML.replace(
     "__LANDING_PRIMARY_ACTION__",
-    '<a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_first_look_hero">Watch a browser task &mdash; no install &rarr;</a>',
+    '<a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="cta-btn" data-analytics-cta="landing_first_look_hero">Try it online &mdash; no install &rarr;</a>',
 )
 LANDING_V4_HTML = LANDING_V4_HTML.replace(
     "__LANDING_PRIMARY_ACTION__",
-    '<a href="#start" class="cta-btn" data-analytics-cta="landing_setup_hero">Get started &rarr;</a>'
-    '<a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_first_look_hero">Watch a demo</a>',
+    '<a href="#start" class="cta-btn" data-analytics-cta="landing_setup_hero">Download Unchained &rarr;</a>'
+    '<a href="/first-look?ref=unchained-hero-demo&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=landing_value_prop_v1" class="ghost-btn" data-analytics-cta="landing_first_look_hero">Try it online</a>',
 )
 
 # V3 is preserved for rollback/testing via ?ui=v3. V2 is still served on ?ui=v2
@@ -9426,7 +9424,7 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
   </section>
   <section class="login-card" aria-label="Open local Chrome workspace sign in">
     <div class="login-card-title">Start your free trial</div>
-    <div class="login-card-copy">After signing in, install the local agent on this computer. No API key required.</div>
+    <div class="login-card-copy">After signing in, install Unchained Connector on your Mac or Windows PC. It opens a separate Chrome window for web chat. No API key required.</div>
     <div id="g_id_onload"
          data-client_id="__GOOGLE_CLIENT_ID__"
          data-callback="handleGoogleCredential"
@@ -9445,7 +9443,7 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
     <button id="dev-login-btn" onclick="devLogin()">Dev Login</button>
     <div class="login-proof">
       <div><strong>Separate Chrome workspace</strong><span>Sign in only to sites your task needs. Sign-ins can persist between tasks.</span></div>
-      <div><strong>You control access</strong><span>Quit the local agent at any time to stop automation.</span></div>
+      <div><strong>You control access</strong><span>Quit the connector at any time to stop automation.</span></div>
     </div>
     <a href="/local" style="color:#888;font-size:12px;margin-top:16px;text-decoration:none;display:inline-block">Have Claude or Codex CLI? Use local CLI mode &rarr;</a>
   </section>
@@ -9467,8 +9465,8 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
     <div class="left">
       <span class="agent" id="agentlabel"></span>
       <div class="status-stack">
-        <span class="status" id="agentstatus">agent offline</span>
-        <span class="status" id="bridgestatus">bridge offline</span>
+        <span class="status" id="agentstatus"></span>
+        <span class="status" id="bridgestatus">Checking connection…</span>
       </div>
     </div>
     <div class="nav">
@@ -9519,10 +9517,10 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
     <div class="copy">
       <span class="banner-kicker">Step 2 of 3 &middot; Browser setup required</span>
       <span id="banner-msg">Connect this computer to run browser tasks.</span>
-      <span class="detail" id="banner-detail">The local connector starts the dedicated Chrome workspace; model status is tracked separately.</span>
+      <span class="detail" id="banner-detail">Install Unchained Connector once, then keep it open while you use web chat.</span>
     </div>
     <div class="banner-actions">
-      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Open native installer</a>
+      <a href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" id="banner-connect" class="primary" data-analytics-cta="post_login_native_installer">Set up Unchained Connector</a>
       <span class="method-or" aria-hidden="true">or</span>
       <span class="sr-only">or use the terminal command</span>
       <a href="#" onclick="showBannerInstall();return false" id="banner-curl" class="secondary" data-analytics-cta="post_login_terminal_command">Get terminal command</a>
@@ -9535,8 +9533,13 @@ body.hosted-workspace #modelrow{flex-wrap:wrap}
     <div class="modal-card">
       <button class="modal-close" onclick="closeInstallModal()">&times;</button>
       <h3 class="modal-title" id="install-modal-title">Connect this computer</h3>
-      <p class="modal-desc" id="install-modal-desc">The local agent opens a dedicated Chrome workspace for your tasks. Install it once, then leave it running while you use web chat.</p>
+      <ol class="connector-progress" aria-label="Web chat setup">
+        <li>Signed in</li><li aria-current="step">Install connector</li><li>Run a task</li>
+      </ol>
+      <p class="modal-desc" id="install-modal-desc">Unchained Connector opens a separate Chrome window on your computer. Sign into the sites you need there. Keep the connector open while you use web chat.</p>
+      <p class="modal-short">Already installed? Open the connector. This dialog will close when your browser connects.</p>
       <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=trial" data-analytics-cta="post_login_native_installer">Open installer</a>
+      <a class="connector-demo" href="/first-look?ref=web-setup">Try the online demo without installing</a>
       <button type="button" id="command-toggle" aria-expanded="false" aria-controls="command-panel" onclick="toggleTrialCommand()">Use a terminal command instead</button>
       <div id="command-panel" hidden>
       <div class="modal-code">
@@ -10988,7 +10991,7 @@ function openInstallModal() {
     const isWin = ua.includes('windows');
     const isMac = !isWin && !mobile
       && (ua.includes('mac os x') || ua.includes('macintosh'));
-    modal.querySelector('.modal-installer').textContent = isWin ? 'Open Windows installer' : (isMac ? 'Open macOS installer' : 'Open install page');
+    modal.querySelector('.modal-installer').textContent = isWin ? 'Continue to Windows download' : (isMac ? 'Continue to macOS download' : 'See installation options');
     document.getElementById('command-toggle').textContent = isWin ? 'Use PowerShell instead' : 'Use a terminal command instead';
     document.getElementById('command-toggle').setAttribute('aria-expanded', 'false');
     document.getElementById('command-panel').hidden = true;
@@ -11046,12 +11049,9 @@ function updateAgentStatusUI(data) {
   const setupReady = debouncedBridge;
   const wasSetupReady = lastLocalSetupReady;
 
-  if (chatConnected) updateStatusPill(el, 'agent online', 'online');
-  else if (mismatch) updateStatusPill(el, 'agent mismatch', 'warn');
-  else updateStatusPill(el, 'agent offline', '');
-
-  if (debouncedBridge) updateStatusPill(bridgeEl, 'bridge online', 'online');
-  else updateStatusPill(bridgeEl, 'bridge offline', '');
+  updateStatusPill(el, mismatch ? 'Another computer is connected' : '', mismatch ? 'warn' : '');
+  if (debouncedBridge) updateStatusPill(bridgeEl, 'Browser connected', 'online');
+  else updateStatusPill(bridgeEl, 'Waiting for browser', '');
 
   lastLocalSetupReady = setupReady;
   updateSendAvailability(setupReady);
@@ -11061,15 +11061,15 @@ function updateAgentStatusUI(data) {
     bannerCurl.textContent = trialInstallCommandLabel(false);
     bannerCurl.dataset.reconnect = '0';
   }
-  if (bannerConnect) bannerConnect.textContent = 'Open native installer';
+  if (bannerConnect) bannerConnect.textContent = 'Set up Unchained Connector';
 
   if (banner) {
     if (debouncedBridge) {
       banner.style.display = 'none';
     } else {
       if (chatConnected && !debouncedBridge && bannerMsg) {
-        bannerMsg.textContent = 'Your local browser workspace is offline on this machine.';
-        if (bannerDetail) bannerDetail.textContent = 'The hosted agent is reachable, but browser actions still need the local connector. Start it here and keep it open.';
+        bannerMsg.textContent = 'Waiting for your browser';
+        if (bannerDetail) bannerDetail.textContent = 'Install or open Unchained Connector on your computer to run browser tasks.';
       } else if (mismatch && bannerMsg) {
         bannerMsg.textContent = 'A different local chat agent is connected for this account.';
         if (bannerDetail) bannerDetail.textContent = 'Use the other machine, or reconnect this computer if it should run the browser connector.';
@@ -11078,7 +11078,7 @@ function updateAgentStatusUI(data) {
           bannerCurl.dataset.reconnect = '1';
         }
       } else if (bannerDetail) {
-        bannerDetail.textContent = 'The local connector is required for the guided workspace. The install command starts it.';
+        bannerDetail.textContent = 'Install or open Unchained Connector. This page will update when your browser connects.';
       }
       banner.style.display = 'flex';
     }
@@ -19924,10 +19924,10 @@ body{
 <div id="quota-modal" role="dialog" aria-modal="true" aria-labelledby="quota-title" aria-describedby="quota-desc" aria-hidden="true">
   <div class="quota-box">
     <h2 id="quota-title">Shared demo complete</h2>
-    <p id="quota-desc" class="quota-sub">You've used your guest runs. You can still review a sample run, or start a free trial to keep browsing with the full agent — no credit card required.</p>
+    <p id="quota-desc" class="quota-sub">You've used your guest runs. Review a sample or install Unchained Connector to try web chat on your computer.</p>
     <div class="sample-proof"><strong>Sample proof stays available</strong>Review a canned Hacker News run with browser steps, URL state, and an example result before installing anything.</div>
     <button class="quota-secondary" type="button" onclick="showSampleRun();dismissQuota()">View sample run</button>
-    <a href="/trial" class="quota-cta">Start Free Trial &rarr;</a>
+    <a href="/trial" class="quota-cta">Sign in to install the connector &rarr;</a>
     <div class="quota-grid">
       <div class="quota-item"><strong>More sites</strong><span>Use compatible sites beyond the selected public demos, subject to site and provider constraints.</span></div>
       <div class="quota-item"><strong>Your logins</strong><span>Use your own cookies, sessions, and saved accounts.</span></div>
@@ -19953,11 +19953,11 @@ body{
     </div>
     <div class="nav">
       <a href="/">Home</a>
-      <a id="browser-cta" href="/trial">Unlock Full Browser</a>
+      <a id="browser-cta" href="/trial">Set up web chat</a>
     </div>
   </div>
 
-  <div id="model-notice" style="display:block"><strong>Live shared browser</strong> — run a demo on selected public sites. <a href="/trial">Unlock the full browser</a> for supported sites and your chosen profile.</div>
+  <div id="model-notice" style="display:block"><strong>Online demo</strong> — try selected public sites in a shared browser. To use sites you sign into, <a href="/trial">sign in and install Unchained Connector</a>.</div>
   __FIRST_LOOK_TASK_HANDOFF_HTML__
 
   <div id="workspace">
@@ -19970,7 +19970,7 @@ body{
         __FIRST_LOOK_ANSWER_CHECK_HTML__
         <div id="chat-hints">
           <div class="hint-badge" id="quota-copy">__FIRST_LOOK_GUEST_REMAINING__ of __FIRST_LOOK_GUEST_LIMIT__ guest runs &middot; selected public sites</div>
-          <div class="hint-title">Run the shared browser over a live canvas.</div>
+          <div class="hint-title">Pick a task and watch the browser work.</div>
           <div class="hint-sub" id="guest-run-disclosure">Pick a public task. One click attempts a guest run when the shared browser is ready and streams the work here. An accepted run uses one of your remaining guest runs.</div>
           <div class="hint-examples">
             <button type="button" class="hint-item" aria-label="Run live: compare computing pioneers on Wikipedia" aria-describedby="guest-run-disclosure" data-analytics-cta="first_look_example_wikipedia_run" data-prompt="On Wikipedia, compare Ada Lovelace, Grace Hopper, and Katherine Johnson. For each, give field, lifespan, and one major contribution, then rank them by birth year." data-url="https://www.wikipedia.org/"><span class="hint-emoji">&#128187;</span> Run live: Compare computing pioneers on Wikipedia</button>
@@ -19978,7 +19978,7 @@ body{
             <button type="button" class="hint-item" aria-label="Run live: pick the better outdoor coffee day in NYC" aria-describedby="guest-run-disclosure" data-analytics-cta="first_look_example_weather_run" data-prompt="Check weather.gov for New York City and tell me whether today or tomorrow is better for an outdoor coffee, using temperature, wind, and rain to justify the answer." data-url="https://www.weather.gov/"><span class="hint-emoji">&#9749;</span> Run live: Pick the better outdoor coffee day in NYC</button>
           </div>
           <div class="hint-note">Run time varies by site and task.</div>
-          <div class="hint-actions"><a class="hint-cta" href="/trial">Unlock Full Browser</a></div>
+          <div class="hint-actions"><a class="hint-cta" href="/trial">Sign in to install the connector</a></div>
           <div class="hint-footer">Live browser demo</div>
         </div>
       </div>
@@ -20253,7 +20253,7 @@ function updateQuotaCopy() {
     if (remainingGuestRuns > 0) {
       bar.innerHTML = '<strong>' + remainingGuestRuns + ' of ' + FIRST_LOOK_GUEST_LIMIT + ' guest runs left.</strong> The shared preview works best on selected public sites.';
     } else {
-      bar.innerHTML = '<strong>Guest runs used up.</strong> <a href="/trial" style="color:var(--accent)">Start a free trial</a> to use the full agent on supported sites.';
+      bar.innerHTML = '<strong>Guest runs used up.</strong> <a href="/trial" style="color:var(--accent)">Sign in and install Unchained Connector</a> to try web chat.';
     }
   }
   applyFirstLookAttribution(bar || document);
@@ -20275,7 +20275,7 @@ function updateSendAvailability() {
   if (verify) verify.disabled = hardUnavailable || quotaExhausted;
   send.setAttribute('aria-disabled', (hardUnavailable || quotaExhausted) ? 'true' : 'false');
   if (quotaExhausted) {
-    send.title = 'Guest runs used up. Start a free trial.';
+    send.title = 'Guest runs used up. Install the connector to try web chat.';
   } else if (sending) {
     send.title = 'Run in progress';
   } else if (!agentId || !sharedBrowserReady) {
@@ -20352,7 +20352,7 @@ async function doNewChat() {
     chat.innerHTML =
       '<div id="chat-hints">' +
         '<div class="hint-badge" id="quota-copy">' + remainingGuestRuns + ' of ' + FIRST_LOOK_GUEST_LIMIT + ' guest runs \u00b7 selected public sites</div>' +
-        '<div class="hint-title">Run the shared browser over a live canvas.</div>' +
+        '<div class="hint-title">Pick a task and watch the browser work.</div>' +
         '<div class="hint-sub" id="guest-run-disclosure">Pick a public task. One click attempts a guest run when the shared browser is ready and streams the work here. An accepted run uses one of your remaining guest runs.</div>' +
         '<div class="hint-examples">' +
           '<button type="button" class="hint-item" aria-label="Run live: compare computing pioneers on Wikipedia" aria-describedby="guest-run-disclosure" data-analytics-cta="first_look_example_wikipedia_run" data-prompt="On Wikipedia, compare Ada Lovelace, Grace Hopper, and Katherine Johnson. For each, give field, lifespan, and one major contribution, then rank them by birth year." data-url="https://www.wikipedia.org/"><span class="hint-emoji">\ud83d\udcbb</span> Run live: Compare computing pioneers on Wikipedia</button>' +
@@ -20360,7 +20360,7 @@ async function doNewChat() {
           '<button type="button" class="hint-item" aria-label="Run live: pick the better outdoor coffee day in NYC" aria-describedby="guest-run-disclosure" data-analytics-cta="first_look_example_weather_run" data-prompt="Check weather.gov for New York City and tell me whether today or tomorrow is better for an outdoor coffee, using temperature, wind, and rain to justify the answer." data-url="https://www.weather.gov/"><span class="hint-emoji">\u2615</span> Run live: Pick the better outdoor coffee day in NYC</button>' +
         '</div>' +
         '<div class="hint-note">Run time varies by site and task.</div>' +
-        '<div class="hint-actions"><a class="hint-cta" href="/trial">Unlock Full Browser</a></div>' +
+        '<div class="hint-actions"><a class="hint-cta" href="/trial">Sign in to install the connector</a></div>' +
         '<div class="hint-footer">Live browser demo</div>' +
       '</div>';
     sessionStorage.removeItem('uc_completion_nudge_v2_shown');
@@ -21088,7 +21088,7 @@ async function doSend() {
       if (resp.status === 429 && data.error === 'demo_quota_exceeded') {
         remainingGuestRuns = 0;
         updateQuotaCopy();
-        addLine('system', 'Quota', 'Guest runs used up. Start a free trial to use the full agent on supported sites.');
+        addLine('system', 'Quota', 'Guest runs used up. Sign in and install Unchained Connector to try web chat.');
         return;
       }
       if (data.error === 'headless_bridge_not_configured') {
@@ -21209,18 +21209,18 @@ async function doSend() {
               var nudgeTitle = document.createElement('strong');
               nudgeTitle.textContent = 'Your live run is complete.';
               var nudgeCopy = document.createElement('p');
-              nudgeCopy.textContent = 'Continue with a free trial, or connect the browser tools to your own workflow.';
+              nudgeCopy.textContent = 'To work on sites you sign into, install Unchained Connector on your Mac or Windows PC.';
               var nudgeActions = document.createElement('div');
               nudgeActions.className = 'install-nudge-actions';
               var trialLink = document.createElement('a');
               trialLink.href = '/trial' + firstLookAttributionSuffix();
               trialLink.className = 'primary';
               trialLink.dataset.analyticsCta = 'first_look_complete_trial';
-              trialLink.textContent = 'Start free trial \u2192';
+              trialLink.textContent = 'Set up web chat \u2192';
               var installLink = document.createElement('a');
               installLink.href = firstLookInstallerUrl();
               installLink.dataset.analyticsCta = 'first_look_complete_install';
-              installLink.textContent = 'Connect this browser';
+              installLink.textContent = 'Install for developer tools';
               nudgeActions.appendChild(trialLink);
               nudgeActions.appendChild(installLink);
               nudge.appendChild(nudgeTitle);
@@ -25089,15 +25089,15 @@ body.agent-only .hero{position:static;padding-top:0}
       <section class="hero">
         <div class="kicker">Install</div>
         <h1>Install Unchained.</h1>
-        <p class="sub" id="hero-sub">The desktop app keeps the chat and its browser in one window. The local agent connects the Chrome you already use.</p>
-        <p class="meta-line" id="hero-meta">Desktop app: Apple silicon, macOS 13+<br>Local agent: macOS and Windows</p>
+        <p class="sub" id="hero-sub">Choose one download. Unchained Desktop includes chat and a browser. For web chat or developer tools, install Unchained Connector.</p>
+        <p class="meta-line" id="hero-meta">Desktop: Apple silicon, macOS 13+<br>Connector: macOS and Windows</p>
       </section>
 
       <div class="stack">
         <div class="auth-banner" id="auth-panel">
           <div>
-            <b>Sign in to download</b>
-            <span>The installer is tied to your account.</span>
+            <b>Sign in to download Unchained Connector</b>
+            <span>The connector links this computer to your account.</span>
           </div>
           <a class="btn btn-primary" href="/local?next=__INSTALL_RETURN_PATH_ENCODED__">Sign in</a>
         </div>
@@ -25107,7 +25107,7 @@ body.agent-only .hero{position:static;padding-top:0}
              the build is arm64, so any other OS would get a dead download. -->
         <section class="card card-primary" id="desktop-card" hidden>
           <span class="badge">Beta</span>
-          <h2 class="card-title">Desktop app</h2>
+          <h2 class="card-title">Unchained Desktop</h2>
           <p class="card-lede">One window: the chat and its own browser. No agent, no terminal.</p>
           <div class="facts">
             <span>Apple silicon</span><i></i><span>macOS 13+</span>
@@ -25120,19 +25120,19 @@ body.agent-only .hero{position:static;padding-top:0}
         <div class="divider" id="agent-divider" hidden><span>Or connect the local agent</span></div>
 
         <section class="card" id="ready-panel">
-          <h2 class="card-title">Local agent</h2>
-          <p class="card-lede">Connects the Chrome you already use, for CLI lanes and MCP. The desktop app and the local agent are different clients &mdash; use either, or both.</p>
+          <h2 class="card-title">Unchained Connector</h2>
+          <p class="card-lede">Connect Chrome on this computer to Unchained. Keep the connector running while you work. You don’t need the desktop app for this setup.</p>
 
           <div class="status-row">
-            <span class="pill" id="install-agentstatus">agent offline</span>
-            <span class="pill" id="install-bridgestatus">bridge offline</span>
+            <span class="pill" id="install-agentstatus" hidden></span>
+            <span class="pill" id="install-bridgestatus" hidden></span>
             <button class="btn btn-ghost install-client-update-btn" id="install-client-update-btn" type="button" onclick="triggerInstallClientUpdate()">Client current</button>
           </div>
-          <p class="note" id="install-runtime-status">Checking local agent status...</p>
+          <p class="note" id="install-runtime-status" role="status">Checking your connection…</p>
           <p class="note install-client-update-note" id="install-client-update-note"></p>
 
           <details class="disclosure">
-            <summary>What the agent can see</summary>
+            <summary>What the connector can see</summary>
             <ul>
               <li>Installer download is issued from your authenticated account session; native installer binary only (.dmg/.pkg or .msi/.exe), with no fallback shell installer.</li>
               <li>The local agent runs on this computer and connects your Chrome to Unchained; browser automation can be stopped by quitting the agent.</li>
@@ -25144,15 +25144,17 @@ body.agent-only .hero{position:static;padding-top:0}
           <div id="install-controls">
           <label class="agree">
             <input type="checkbox" id="agree-box" onchange="refreshInstallButton()">
-            <span>I agree to install the local Unchained agent on this device and allow it to automate my browser sessions.</span>
+            <span>I agree to install Unchained Connector (the local agent) on this device and allow it to automate my browser sessions.</span>
           </label>
 
           <div class="row" style="margin-top:14px">
             <button class="btn btn-primary" id="install-btn" onclick="startInstall()" disabled>Download Installer</button>
-            <a class="btn btn-ghost" href="/web/download-agent">Download ZIP</a>
+            <details><summary>Other installation options</summary>
+              <a class="btn btn-ghost" href="/web/download-agent">Download ZIP</a>
+            </details>
           </div>
 
-          <div class="status" id="install-status"></div>
+          <div class="status" id="install-status" role="status"></div>
           </div>
           <div id="trial-ready" hidden>
             <a class="btn btn-primary" href="/trial">Run your first task &rarr;</a>
@@ -25237,9 +25239,11 @@ function updateInstallClientUpdateUI(data) {
   const localVersion = String(data.client_version || '').trim();
   const serverVersion = String(data.server_version || '').trim();
   btn.className = 'btn btn-ghost install-client-update-btn';
-  if (trialSetup) {
+  if (trialSetup || agentSetup || !clientConnected) {
     const needsAttention = outdated || required || installClientUpdateInFlight || !!installClientUpdateError;
     btn.hidden = note.hidden = !needsAttention;
+  } else {
+    btn.hidden = note.hidden = false;
   }
   if (installClientUpdateInFlight) {
     btn.classList.add('busy');
@@ -25311,11 +25315,11 @@ function renderInstallConnection(connected, trial) {
   }
   ready.hidden = !connected;
   document.querySelector('.hero .kicker').textContent = trial
-    ? (connected ? 'Step 3 of 3' : 'Step 2 of 3') : (connected ? 'Connected' : 'Local agent');
+    ? (connected ? 'Step 3 of 3' : 'Step 2 of 3') : (connected ? 'Connected' : 'Browser setup');
   document.querySelector('.hero h1').textContent = connected
-    ? (trial ? 'A browser is connected.' : 'Your agent is connected.') : 'Install the local agent.';
+    ? (trial ? 'A browser is connected.' : 'Your connector is ready.') : 'Install Unchained Connector.';
   document.getElementById('hero-sub').textContent = connected
-    ? 'Your account has a connected browser. If it’s on another computer, you can also install the local agent here.'
+    ? 'Your account has a connected browser. If it’s on another computer, you can also install the connector here.'
     : 'Download and open the installer on this computer. This page will update when your browser connects.';
   document.getElementById('hero-meta').hidden = connected;
   if (trial) document.getElementById('install-bridgestatus').textContent = connected ? 'Browser connected' : 'Waiting for connection';
@@ -25355,7 +25359,7 @@ function updateInstallAgentStatusUI(data) {
     renderInstallConnection(bridgeConnected, true);
     _setRuntimeStatus(bridgeConnected
       ? 'Return to web chat to start a task.'
-      : 'Already installed? Open the local agent on this computer.', false);
+      : 'Waiting for your browser. Already installed? Open Unchained Connector on this computer.', false);
     return;
   }
   if (agentSetup && installParams.get('return_to') === 'mcp') {
@@ -25371,28 +25375,28 @@ function updateInstallAgentStatusUI(data) {
     return;
   }
   if (chatConnected && bridgeConnected) {
-    _setRuntimeStatus('Your account has an online agent and browser bridge.', false);
+    _setRuntimeStatus('Your browser is connected. You can return to your task.', false);
     return;
   }
   if (chatConnected && !bridgeConnected) {
-    _setRuntimeStatus('Chat agent is online, but the browser bridge is offline.', true);
+    _setRuntimeStatus('Chat is connected. Open Chrome and restart the connector if your browser doesn’t connect.', true);
     return;
   }
   if (!chatConnected && bridgeConnected) {
-    _setRuntimeStatus('Browser bridge is online, but the chat agent is offline.', true);
+    _setRuntimeStatus('Your browser is connected. Restart the connector if chat doesn’t connect.', true);
     return;
   }
-  _setRuntimeStatus('Local chat agent and browser bridge are offline.', true);
+  _setRuntimeStatus('Waiting for your browser. Already installed? Open Unchained Connector on this computer.', false);
 }
 
 async function checkInstallAgentStatus() {
   try {
     const r = await fetch('/web/chat/status');
-    if (!r.ok) return;
+    if (!r.ok) throw new Error('status unavailable');
     const data = await r.json();
     updateInstallAgentStatusUI(data);
   } catch(e) {
-    _setRuntimeStatus(`Could not check local status: ${e.message}`, true);
+    _setRuntimeStatus('Could not check your connection. Retrying automatically…', true);
   }
 }
 
@@ -25422,7 +25426,7 @@ async function startInstall() {
       return;
     }
     if (!downloadUrl) throw new Error('Installer URL missing from server response.');
-    _setStatus('Download started. Open the file from your Downloads folder when ready.');
+    _setStatus('Download requested. Open the installer from Downloads, then leave the connector running. If nothing appears, check your browser downloads and retry.');
     window.location.href = downloadUrl;
   } catch (e) {
     _setStatus(`Install failed: ${e.message}`, true);
@@ -25439,9 +25443,9 @@ function applyInstallCopy() {
   if (card) card.hidden = !desktopAvailable;
   if (!desktopAvailable) {
     const sub = document.getElementById('hero-sub');
-    if (sub) sub.textContent = 'Connect the Chrome you already use and let an AI run browser tasks on this computer.';
+    if (sub) sub.textContent = 'Install Unchained Connector to run browser tasks on this computer from web chat or developer tools.';
     const meta = document.getElementById('hero-meta');
-    if (meta) meta.textContent = 'Local agent: macOS and Windows';
+    if (meta) meta.textContent = 'Connector: macOS and Windows';
   }
   return desktopAvailable;
 }
@@ -25467,7 +25471,7 @@ async function initInstallPage() {
     back.textContent = 'Back to web chat';
     renderInstallConnection(false, true);
     document.getElementById('install-runtime-status').setAttribute('role', 'status');
-    document.querySelector('#ready-panel .card-lede').textContent = 'The local agent starts a dedicated Chrome workspace for web chat. Sign in there only to sites your task needs.';
+    document.querySelector('#ready-panel .card-lede').textContent = 'The connector opens a separate Chrome window for web chat. Sign in there only to sites your task needs.';
     document.getElementById('install-agentstatus').hidden = true;
   } else if (agentSetup) {
     renderInstallConnection(false, false);
@@ -25484,7 +25488,7 @@ async function initInstallPage() {
   }
 
   if (_installOs === 'other') {
-    _setStatus('Native one-click installer is currently available for macOS and Windows. Use Download ZIP for other OSes.', true);
+    _setStatus('Open this page on a Mac or Windows PC to install the connector. ZIP packages are under Other installation options.');
   }
 
   try {
@@ -25518,6 +25522,13 @@ initInstallPage();
 # workspace itself outside the onboarding theme.
 _ONBOARDING_STYLE = r"""<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+#install-modal:has(.connector-progress){background:#0b0a10!important}
+.connector-progress{display:flex;gap:8px;list-style:none;margin:18px 0;padding:0;font-size:13px;color:var(--setup-soft)}
+.connector-progress li{flex:1;border-top:3px solid var(--setup-line);padding-top:8px}
+.connector-progress li:first-child,.connector-progress [aria-current]{border-color:var(--setup-green)}
+.connector-progress [aria-current]{color:var(--setup-green);font-weight:700}
+#install-modal .connector-demo{display:block;padding:12px 0;color:var(--setup-ink);text-decoration:underline}
+#ready-panel [hidden]{display:none!important}
 :is(#login,#pending,#install-modal,body:has(>.shell)){
   --setup-ink:#f1ede2;--setup-soft:#c8c3bb;--setup-line:#34304a;--setup-green:#b6f25c;
   font-family:'Familjen Grotesk',system-ui,sans-serif;color:var(--setup-ink)
@@ -25593,8 +25604,17 @@ INSTALL_CLAIM_HTML = INSTALL_CLAIM_HTML.replace("</head>", _ONBOARDING_STYLE + "
 
 def _style_provider_entry(html: str, *, return_to: str = "") -> str:
     if return_to:
-        html = html.replace('href="/install" id="banner-connect"',
-                            f'href="/install?setup=agent&amp;return_to={return_to}" id="banner-connect"')
+        html = html.replace(
+            '<a href="#" onclick="showBannerInstall();return false" id="banner-curl">Install (curl)</a>\n'
+            '    <a href="/install" id="banner-connect">Download Agent Installer</a>',
+            f'<a href="/install?setup=agent&amp;return_to={return_to}" id="banner-connect">Set up Unchained Connector</a>\n'
+            '    <details><summary>Other options</summary>'
+            '<a href="#" onclick="showBannerInstall();return false" id="banner-curl">Use terminal</a></details>',
+        )
+        html = html.replace("Local chat agent is offline on this machine.",
+                            "Install or open Unchained Connector to run browser tasks.")
+        html = html.replace("After signing in, connect the local agent on this computer to run browser tasks.",
+                            "Sign in, install Unchained Connector, then set up your provider key.")
     return html.replace("</head>", _ONBOARDING_STYLE + "</head>", 1)
 
 
@@ -25923,8 +25943,8 @@ body{
     <div class="left">
       <span class="title">Setup</span>
       <div class="status-stack">
-        <span class="status" id="setup-agentstatus">agent offline</span>
-        <span class="status" id="setup-bridgestatus">bridge offline</span>
+        <span class="status" id="setup-agentstatus" hidden></span>
+        <span class="status" id="setup-bridgestatus" hidden></span>
       </div>
       <div class="setup-client-update">
         <button class="setup-client-update-btn" id="setup-client-update-btn" type="button" onclick="triggerSetupClientUpdate()">Client current</button>
@@ -25940,11 +25960,11 @@ body{
 
   <div id="setup-download-banner" style="display:none">
     <div class="copy">
-      <span id="setup-banner-msg">Your local chat agent is offline.</span>
-      <span class="detail" id="setup-banner-detail">Start the installer to enable chat and browser control.</span>
+      <span id="setup-banner-msg">Set up Unchained Connector</span>
+      <span class="detail" id="setup-banner-detail">Install or open the connector to use Chrome with your AI provider.</span>
     </div>
-    <a href="#" onclick="showSetupInstallCmd();return false" id="setup-banner-curl">Install (curl)</a>
-    <a href="/install?setup=agent&amp;return_to=setup" id="setup-banner-connect">Download Agent Installer</a>
+    <a href="/install?setup=agent&amp;return_to=setup" id="setup-banner-connect">Set up connector</a>
+    <a href="#" onclick="showSetupInstallCmd();return false" id="setup-banner-curl">Use terminal instead</a>
   </div>
 
   <div id="setup-install-modal">
@@ -25971,10 +25991,10 @@ body{
       <h2>Step 1: Connect Your Browser</h2>
       <div class="agent-status">
         <span class="agent-dot" id="agent-dot"></span>
-        <span class="agent-label" id="agent-label">Agent Offline</span>
+        <span class="agent-label" id="agent-label" role="status">Checking connection…</span>
       </div>
       <div class="trust-note"><strong>Local connection</strong>The agent runs on this computer and connects your Chrome over an authenticated tunnel. Quit the agent to stop browser automation.</div>
-      <a class="setup-install-primary" href="/install?setup=agent&amp;return_to=setup">Open installer</a>
+      <a class="setup-install-primary" href="/install?setup=agent&amp;return_to=setup">Set up Unchained Connector</a>
       <details id="setup-command" ontoggle="if(this.open) loadInstallCmd()">
       <summary>Use a terminal command instead</summary>
       <p id="setup-connect-desc" style="color:var(--muted);font-size:13px;margin-bottom:10px">Run this in your terminal:</p>
@@ -26192,6 +26212,7 @@ function updateSetupClientUpdateUI(data) {
   const localVersion = String(data.client_version || '').trim();
   const serverVersion = String(data.server_version || '').trim();
   btn.className = 'setup-client-update-btn';
+  btn.style.display = clientConnected || setupClientUpdateInFlight || setupClientUpdateError ? '' : 'none';
   if (setupClientUpdateInFlight) {
     btn.classList.add('busy');
     btn.disabled = true;
@@ -26267,6 +26288,10 @@ function updateSetupAgentStatusUI(data) {
   if (!setupClientUpdateInFlight && !data.client_outdated) setupClientUpdateError = '';
   lastSetupClientStatus = data;
   updateSetupClientUpdateUI(data);
+  for (const pill of [chatEl, bridgeEl]) {
+    if (pill) pill.style.display = chatConnected || bridgeConnected || mismatch ? '' : 'none';
+    if (pill) pill.hidden = false;
+  }
 
   if (bridgeConnected) updateSetupStatusPill(bridgeEl, 'bridge online', 'online');
   else updateSetupStatusPill(bridgeEl, 'bridge offline', '');
@@ -26276,10 +26301,15 @@ function updateSetupAgentStatusUI(data) {
   else updateSetupStatusPill(chatEl, 'agent offline', '');
 
   if (!banner) return;
-  if (bannerMsg) bannerMsg.textContent = 'Your local chat agent is offline.';
-  if (bannerDetail) bannerDetail.textContent = 'Start the full local agent package to enable chat and browser control.';
-  if (bannerConnect) bannerConnect.textContent = 'Download Agent Installer';
-  if (bannerCurl) bannerCurl.textContent = (typeof _isWindows==='function'&&_isWindows()) ? 'Install (PowerShell)' : 'Install (curl)';
+  if (bannerMsg) bannerMsg.textContent = 'Set up Unchained Connector';
+  if (bannerDetail) bannerDetail.textContent = 'Install or open the connector to use Chrome with your AI provider.';
+  if (bannerConnect) bannerConnect.textContent = 'Set up connector';
+  if (bannerCurl) bannerCurl.textContent = _isWindows() ? 'Use PowerShell instead' : 'Use terminal instead';
+  // The remote setup page already has a dedicated first step with both actions.
+  if (!isLocal && !chatConnected && !bridgeConnected && !mismatch) {
+    banner.style.display = 'none';
+    return;
+  }
 
   if (chatConnected && bridgeConnected) {
     banner.style.display = 'none';
@@ -26294,7 +26324,7 @@ function updateSetupAgentStatusUI(data) {
   if (mismatch) {
     if (bannerMsg) bannerMsg.textContent = 'A different local chat agent is connected for this account.';
     if (bannerDetail) bannerDetail.textContent = 'Reinstall only if this machine should own the active chat agent.';
-    if (bannerConnect) bannerConnect.textContent = 'Download Agent Installer';
+    if (bannerConnect) bannerConnect.textContent = 'Set up connector';
     if (bannerCurl) bannerCurl.textContent = (typeof _isWindows==='function'&&_isWindows()) ? 'Reinstall (PowerShell)' : 'Reinstall (curl)';
     banner.style.display = 'flex';
     return;
@@ -26463,7 +26493,7 @@ async function checkAgentStatus() {
       if (dot) dot.classList.add('online');
       if (label) {
         label.classList.add('online');
-        label.textContent = 'Agent Online';
+        label.textContent = 'Browser connected';
       }
       // Once agent connects, load profiles from user's machine via relay
       if (!isLocal && !profilesLoaded) {
@@ -26481,7 +26511,7 @@ async function checkAgentStatus() {
       if (dot) dot.classList.remove('online');
       if (label) {
         label.classList.remove('online');
-        label.textContent = 'Agent Offline';
+        label.textContent = 'Waiting for your browser. Install or open Unchained Connector.';
       }
       if (!isLocal && selectedProvider !== 'codex-cli') {
         document.getElementById('provision-btn').disabled = true;
