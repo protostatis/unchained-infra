@@ -238,6 +238,16 @@ class DesktopPageTests(unittest.IsolatedAsyncioTestCase):
 
 
 class InstallPageMarkupTests(unittest.TestCase):
+    def test_only_known_agent_destinations_survive_login(self):
+        for target in ("codex-cli", "codex-sdk", "opencode-cli", "setup", "mcp", "chat-claude", "chat-gemini", "//other.example"):
+            request = SimpleNamespace(query={"setup": "agent", "return_to": target}, headers={}, cookies={})
+            with self.subTest(target=target), patch.object(pages, "_core", return_value=web), \
+                    patch.object(web, "_track_page_view"):
+                html = asyncio.run(pages.handle_install_page(request)).text
+                suffix = "" if target.startswith("//") else f"&return_to={target}"
+                self.assertIn(f"const INSTALL_RETURN_PATH = '/install?setup=agent{suffix}';", html)
+                self.assertNotIn("other.example", html)
+
     def test_trial_connection_targets_exist(self):
         from web_app.templates import INSTALL_ONBOARD_HTML as html
 
@@ -276,7 +286,9 @@ class InstallPageMarkupTests(unittest.TestCase):
                 else:
                     self.assertIn("const DESKTOP_BETA = false;", html)
                     self.assertIn(f"const INSTALL_RETURN_PATH = '/install?setup={setup}';", html)
-                    self.assertIn(f'/local?next=%2Finstall%3Fsetup%3D{setup}', html)
+                    login = "trial" if setup == "trial" else "local"
+                    self.assertIn(f'/{login}?next=%2Finstall%3Fsetup%3D{setup}', html)
+                    self.assertIn(f"window.location.href = '/{login}?next=' + encodeURIComponent(INSTALL_RETURN_PATH)", html)
 
     def test_the_card_is_present_but_hidden_and_gated(self):
         from web_app.templates import INSTALL_ONBOARD_HTML as html

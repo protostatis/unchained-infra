@@ -1154,8 +1154,8 @@ def test_chat_html_has_install_modal():
     assert "Open native installer" in CHAT_HTML, "primary installer action missing"
     assert "Get terminal command" in CHAT_HTML, "terminal install option missing"
     assert "Connect this computer" in CHAT_HTML, "connect modal title missing"
-    assert "Choose one install method" in CHAT_HTML, "install method choice copy missing"
-    assert "Do not run both" in CHAT_HTML, "either/or install guidance missing"
+    assert 'id="command-panel" hidden' in CHAT_HTML
+    assert "presentLocalInstaller();" in CHAT_HTML
     assert "Requires Claude CLI to be installed and logged in." in CHAT_HTML, "default CLI prerequisite copy missing"
     assert "localCliNameForModel()" in CHAT_HTML, "CLI prerequisite should follow selected lane"
     assert "Requires Claude CLI or Codex CLI already installed and logged in." not in CHAT_HTML, "generic CLI prerequisite copy should be gone"
@@ -1221,31 +1221,16 @@ def _assert_native_installer_first_contract(
 
     modal_end = markup.index('<div id="chat">', modal_start)
     modal = markup[modal_start:modal_end]
-    if setup == "trial":
-        assert modal.index(_NATIVE_INSTALL_CTA) < modal.index('id="command-toggle"')
-        assert modal.index('id="command-panel" hidden') < modal.index(_TERMINAL_COMMAND_CTA)
-        assert 'aria-expanded="false" aria-controls="command-panel"' in modal
-        assert 'Open Windows installer' in markup and 'Open macOS installer' in markup
-    else:
-        method_start = modal.index('<div class="method-grid">')
-        method_end = modal.index('<p class="modal-short">', method_start)
-        methods = modal[method_start:method_end]
-        actions_start = modal.index('<div class="modal-actions">')
-        actions_end = modal.index('<p class="modal-note"', actions_start)
-        actions = modal[actions_start:actions_end]
-        assert "Pick one: installer or terminal command." in modal, template_name
-        assert methods.index(_NATIVE_INSTALL_CTA) < methods.index('<b id="method-b-title">Terminal command</b>'), template_name
-        assert methods.index("Option A") < methods.index("Option B"), template_name
-        assert methods.index('<b id="method-a-title">Installer</b>') < \
-            methods.index('<b id="method-b-title">Terminal command</b>'), template_name
-        assert "Option B command" in modal, template_name
-        assert actions.index(_NATIVE_INSTALL_CTA) < actions.index(_TERMINAL_COMMAND_CTA), template_name
+    assert modal.index(_NATIVE_INSTALL_CTA) < modal.index('id="command-toggle"')
+    assert modal.index('id="command-panel" hidden') < modal.index(_TERMINAL_COMMAND_CTA)
+    assert 'aria-expanded="false" aria-controls="command-panel"' in modal
+    assert 'Open Windows installer' in markup and 'Open macOS installer' in markup
 
     native_links = re.findall(
         rf'<a\b[^>]*{re.escape(_NATIVE_INSTALL_CTA)}[^>]*>',
         markup,
     )
-    assert len(native_links) == (2 if setup == "trial" else 3), template_name
+    assert len(native_links) == 2, template_name
     for link in native_links:
         assert f'href="{expected_href}"' in link, template_name
         assert 'onclick=' not in link, template_name
@@ -1723,8 +1708,8 @@ def test_codex_cli_local_chat_has_guided_setup_ux():
     local_src = inspect.getsource(web_mod.handle_local_page)
     assert 'provider in {"codex-cli", "codex-sdk"}' in local_src, "local page should serve Codex template for codex-cli provider"
     assert "Local setup required" in CHAT_CODEX_HTML, "Codex CLI local setup banner missing"
-    assert "Choose one install method" in CHAT_CODEX_HTML, "Codex CLI install method choice copy missing"
-    assert "Do not run both" in CHAT_CODEX_HTML, "Codex CLI either/or install guidance missing"
+    assert 'id="command-panel" hidden' in CHAT_CODEX_HTML
+    assert "presentLocalInstaller();" in CHAT_CODEX_HTML
     assert "Requires Codex CLI to be installed and logged in." in CHAT_CODEX_HTML, "Codex CLI prerequisite copy missing"
     assert "providerDefault = provider === 'codex-cli'" in CHAT_CODEX_HTML, "codex-cli provider should select Codex CLI default model"
     assert "codex-cli:gpt-5.6-sol" in CHAT_CODEX_HTML, "Codex CLI default model missing"

@@ -10053,7 +10053,12 @@ async function checkApproval() {
     });
     const data = await r.json();
     _applyAuthState(data);
-    if (data.authenticated) { agentId = data.agent_id || ''; showMain(); return; }
+    if (data.authenticated) {
+      agentId = data.agent_id || '';
+      if (_nextAfterLogin().startsWith('/install?') && _redirectAfterLoginIfNeeded()) return;
+      showMain();
+      return;
+    }
     if (data.pending || data.status === 'pending') {
       msg.textContent = 'Still under review. Check back soon!';
       return;
@@ -11011,8 +11016,8 @@ function maybeAutoOpenInstallModal(chatConnected, bridgeConnected, mismatch, was
     if (modal && modal.style.display === 'flex') hideInstallModal(false);
     return;
   }
-  const fullyOffline = !chatConnected && !bridgeConnected && !mismatch;
-  if (!fullyOffline || installModalAutoShown || installModalDismissed) return;
+  // The hosted chat worker can already be online before the user's first install.
+  if (bridgeConnected || mismatch || installModalAutoShown || installModalDismissed) return;
   installModalAutoShown = true;
   openInstallModal();
 }
@@ -11981,7 +11986,7 @@ async function doSend() {
     return;
   }
   if (!lastLocalSetupReady) {
-    showBannerInstall();
+    openInstallModal();
     return;
   }
   input.value = '';
@@ -12564,8 +12569,15 @@ body{
 
 <!-- Login -->
 <div id="login">
-  <h1>Unchained Gemini API</h1>
-  <div class="sub">AI browser agent powered by your Gemini API key</div>
+  <section class="login-copy">
+    <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+    <div class="login-kicker">Provider workspace</div>
+    <h1>Unchained Gemini API</h1>
+    <div class="sub">AI browser agent powered by your Gemini API key</div>
+  </section>
+  <section class="login-card">
+  <div class="login-card-title">Sign in to Unchained</div>
+  <p class="login-card-copy">After signing in, connect the local agent on this computer to run browser tasks.</p>
   <div id="g_id_onload"
        data-client_id="__GOOGLE_CLIENT_ID__"
        data-callback="handleGoogleCredential"
@@ -12582,6 +12594,15 @@ body{
        data-width="320"></div>
   <div id="loginerr"></div>
   <a href="/setup" style="color:#888;font-size:12px;margin-top:4px;text-decoration:none">Need a Gemini API key? Set up here &rarr;</a>
+  </section>
+</div>
+
+<div id="pending" style="display:none;flex-direction:column;align-items:center;text-align:center">
+  <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+  <h1>Request being reviewed</h1>
+  <p>We’ll email you when your account is approved. Return here to continue setup.</p>
+  <button type="button" onclick="location.reload()">Check Again</button>
+  <button type="button" onclick="doDisconnect()">Use a Different Account</button>
 </div>
 
 <!-- Main -->
@@ -12708,6 +12729,7 @@ async function checkSession() {
   try {
     const r = await fetch('/auth/me');
     const data = await r.json();
+    if (data.pending) { showPending(); return; }
     if (data.authenticated) { agentId = data.agent_id; _userName = data.name || ''; showMain(); return; }
   } catch(e) {}
   document.getElementById('login').style.display = 'flex';
@@ -12716,10 +12738,12 @@ async function checkSession() {
 function showPending() {
   document.getElementById('login').style.display = 'none';
   document.getElementById('main').style.display = 'none';
+  document.getElementById('pending').style.display = 'flex';
 }
 
 async function doDisconnect() {
   await fetch('/auth/logout', {method: 'POST'});
+  document.getElementById('pending').style.display = 'none';
   agentId = '';
   sessionId = '';
   document.getElementById('login').style.display = 'flex';
@@ -13714,7 +13738,7 @@ _API_CHAT_CODEX_BASE_REPLACEMENTS = (
     TemplateReplacement("Unchained Gemini API", "Unchained Codex", "Codex heading"),
     TemplateReplacement(
         "AI browser agent powered by your Gemini API key",
-        "AI browser agent powered by your Codex API key",
+        "Connect Chrome to Codex CLI or use your provisioned Codex API key.",
         "Codex login subhead",
     ),
     TemplateReplacement(
@@ -13946,6 +13970,74 @@ checkSession();""",
     ),
 )
 
+_LOCAL_INSTALL_ACTIONS = r"""
+      <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">Open installer</a>
+      <button type="button" id="command-toggle" aria-expanded="false" aria-controls="command-panel" onclick="toggleLocalCommand()">Use a terminal command instead</button>
+      <div id="command-panel" hidden>
+        <div class="modal-code"><code id="install-cmd"></code></div>
+        <div class="modal-actions">
+          <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command" disabled>Copy Command</button>
+          <button class="modal-copy" onclick="showInstallCmd()" id="retry-btn" hidden>Retry</button>
+        </div>
+        <p class="modal-note" id="install-modal-note"></p>
+      </div>"""
+
+_LOCAL_INSTALL_SCRIPT = r"""
+function presentLocalInstaller(reconnect=false) {
+  updateLocalCliGuidance();
+  const modal = document.getElementById('install-modal');
+  document.getElementById('install-modal-title').textContent = reconnect ? 'Reconnect this computer' : 'Connect this computer';
+  document.getElementById('install-modal-desc').textContent = reconnect
+    ? 'Open the local agent to reconnect this computer, or reinstall it below.'
+    : 'Install the local agent to connect Chrome. Leave it running while you use chat.';
+  const toggle = document.getElementById('command-toggle');
+  toggle.textContent = _isWindows() ? 'Use PowerShell instead' : 'Use a terminal command instead';
+  toggle.setAttribute('aria-expanded', 'false');
+  document.getElementById('command-panel').hidden = true;
+  openInstallModal();
+}
+
+async function toggleLocalCommand() {
+  const panel = document.getElementById('command-panel');
+  panel.hidden = !panel.hidden;
+  document.getElementById('command-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) await showInstallCmd();
+}
+
+async function showInstallCmd() {
+  const isWin = _isWindows();
+  const copy = document.getElementById('copy-btn');
+  const retry = document.getElementById('retry-btn');
+  const code = document.getElementById('install-cmd');
+  document.getElementById('install-modal-note').textContent = isWin
+    ? 'Expires in 15 minutes. Requires Python 3.8+.'
+    : 'Expires in 15 minutes. Requires Python 3.8+ and curl.';
+  copy.disabled = true;
+  copy.textContent = 'Copy Command';
+  retry.hidden = true;
+  code.textContent = 'Generating install command...';
+  try {
+    const r = await fetch('/web/install-token', {method: 'POST'});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Could not generate a command.');
+    const command = _normalizeLocalUrl(isWin ? data.powershell_command : data.curl_command);
+    if (!command) throw new Error('No install command available.');
+    code.textContent = command;
+    copy.disabled = false;
+  } catch(e) {
+    code.textContent = 'Error: ' + e.message;
+    retry.hidden = false;
+  }
+}
+
+const setupProvider = new URLSearchParams(location.search).get('provider');
+if (['codex-cli', 'codex-sdk', 'opencode-cli'].includes(setupProvider)) {
+  document.querySelectorAll('[data-analytics-cta="post_login_native_installer"]').forEach(link => {
+    link.href += '&return_to=' + setupProvider;
+  });
+}
+"""
+
 _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
     TemplateReplacement(
         """/* === Installer banner === */
@@ -14075,34 +14167,9 @@ _API_CHAT_CODEX_LOCAL_SETUP_REPLACEMENTS = (
     <div class="modal-card">
       <button class="modal-close" onclick="closeInstallModal()">&times;</button>
       <h3 class="modal-title" id="install-modal-title">Connect this computer</h3>
-      <p class="modal-desc" id="install-modal-desc">Pick one: installer or terminal command.</p>
+      <p class="modal-desc" id="install-modal-desc"></p>
       <p class="modal-short" id="install-cli-requirement">Requires Codex CLI to be installed and logged in.</p>
-      <div class="install-methods" aria-label="Install method choices">
-        <div class="method-intro"><b>Choose one install method</b><span>Both options install the same Unchained local agent. Do not run both.</span></div>
-        <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">
-            <span class="method-label">Option A</span>
-            <b id="method-a-title">Installer</b>
-            <span class="method-cta" id="method-a-cta">Open installer page</span>
-          </a>
-          <div class="method-card">
-            <span class="method-label">Option B</span>
-            <b id="method-b-title">Terminal command</b>
-            <span class="method-cta">Use the command below</span>
-          </div>
-        </div>
-      </div>
-      <p class="modal-short">After installing, leave the agent running and return here.</p>
-      <div class="modal-code">
-        <span class="command-label">Option B command</span>
-        <code id="install-cmd">Loading command...</code>
-      </div>
-      <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">Open native installer</a>
-        <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
-        <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
-      </div>
-      <p class="modal-note" id="install-modal-note">Links expire in 15 minutes. Requires Python 3.8+ and curl.</p>
+""" + _LOCAL_INSTALL_ACTIONS + """
     </div>
   </div>""",
         "Codex guided local setup markup",
@@ -14251,15 +14318,9 @@ function openInstallModal() {
     const isWin = ua.includes('windows');
     const isMac = !isWin && !mobile
       && (ua.includes('mac os x') || ua.includes('macintosh'));
-    const aTitle = document.getElementById('method-a-title');
-    const aCta = document.getElementById('method-a-cta');
-    const bTitle = document.getElementById('method-b-title');
-    if (aTitle) aTitle.textContent = isWin ? 'Windows installer' : (isMac ? 'macOS installer' : 'Installer');
-    if (aCta) aCta.textContent = isWin ? 'Open .exe / .msi installer' : (isMac ? 'Open .dmg / .pkg installer' : 'Open the install page');
-    if (bTitle) bTitle.textContent = isWin ? 'PowerShell command' : 'Terminal command';
+    modal.querySelector('.modal-installer').textContent = isWin ? 'Open Windows installer' : (isMac ? 'Open macOS installer' : 'Open install page');
   }
-  const focusable = _installModalFocusable();
-  (focusable[0] || modal).focus({preventScroll:true});
+  modal.querySelector('.modal-installer').focus({preventScroll:true});
 }
 
 function hideInstallModal(markDismissed) {
@@ -14289,7 +14350,7 @@ function maybeAutoOpenInstallModal(chatConnected, bridgeConnected, mismatch, isC
   const fullyOffline = !chatConnected && !bridgeConnected && !mismatch;
   if (!fullyOffline || installModalAutoShown || installModalDismissed) return;
   installModalAutoShown = true;
-  showInstallCmd();
+  presentLocalInstaller();
 }
 
 function updateAgentStatusUI(data) {
@@ -14406,7 +14467,8 @@ function updateAgentStatusUI(data) {
   const bannerCurl = document.getElementById('banner-curl');
   const reconnect = bannerCurl && bannerCurl.dataset.reconnect === '1';
   installModalDismissed = false;
-  await showInstallCmd(reconnect);
+  presentLocalInstaller(reconnect);
+  if (!reconnect) await toggleLocalCommand();
 }""",
         "Codex banner install opens guided modal",
     ),
@@ -14430,29 +14492,7 @@ function updateAgentStatusUI(data) {
     document.getElementById('install-cmd').textContent = 'Error: ' + e.message;
   }
 }""",
-        """async function showInstallCmd(reconnect) {
-  const isWin = _isWindows();
-  updateLocalCliGuidance();
-  document.getElementById('install-modal-title').textContent = reconnect ? 'Reconnect this computer' : 'Connect this computer';
-  document.getElementById('install-modal-desc').textContent = reconnect
-    ? (isWin ? 'Pick one: installer or PowerShell command to reconnect this computer.' : 'Pick one: installer or terminal command to reconnect this computer.')
-    : (isWin ? 'Pick one: installer or PowerShell command.' : 'Pick one: installer or terminal command.');
-  document.getElementById('install-modal-note').textContent = isWin
-    ? 'The command is scoped to this signed-in account and expires in 15 minutes. Requires Python 3.8+.'
-    : 'The command is scoped to this signed-in account and expires in 15 minutes. Requires Python 3.8+ and curl.';
-  document.getElementById('copy-btn').textContent = 'Copy Command';
-  openInstallModal();
-  document.getElementById('install-cmd').textContent = 'Generating install command...';
-  try {
-    const r = await fetch('/web/install-token', {method: 'POST'});
-    if (!r.ok) { document.getElementById('install-cmd').textContent = 'Error: ' + (await r.json()).error; return; }
-    const data = await r.json();
-    const command = _normalizeLocalUrl(isWin ? (data.powershell_command || '') : (data.curl_command || ''));
-    document.getElementById('install-cmd').textContent = command || 'No install command available.';
-  } catch(e) {
-    document.getElementById('install-cmd').textContent = 'Error: ' + e.message;
-  }
-}""",
+        _LOCAL_INSTALL_SCRIPT,
         "Codex guided install command modal",
     ),
     TemplateReplacement(
@@ -14475,7 +14515,7 @@ function updateAgentStatusUI(data) {
     return;
   }
   if (!lastLocalSetupReady) {
-    await showInstallCmd();
+    presentLocalInstaller();
     return;
   }
   const input = document.getElementById('msginput');""",
@@ -17046,9 +17086,15 @@ body{
 
 <!-- Login -->
 <div id="login">
-  <h1>Unchained</h1>
-  <div class="sub">Connect your real Chrome to Claude CLI, Codex CLI, or OpenCode CLI on this computer.</div>
-  <div class="login-badge">Mode: <strong>Local CLI + your Chrome</strong></div>
+  <section class="login-copy">
+    <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+    <div class="login-kicker">Local workspace</div>
+    <h1>Sign in to Unchained.</h1>
+    <div class="sub">Connect your real Chrome to Claude CLI, Codex CLI, or OpenCode CLI on this computer.</div>
+  </section>
+  <section class="login-card">
+  <div class="login-card-title">Connect your local agent</div>
+  <p class="login-card-copy">After signing in, install the local agent. You’ll also need to sign in to your chosen CLI.</p>
   <div id="g_id_onload"
        data-client_id="__GOOGLE_CLIENT_ID__"
        data-callback="handleGoogleCredential"
@@ -17066,11 +17112,13 @@ body{
   <div id="loginerr"></div>
   <button id="dev-login-btn" onclick="devLogin()">Dev Login</button>
   <a href="/demo" class="trial-link">Just want to watch first? Open the shared demo &rarr;</a>
+  </section>
 </div>
 
 <!-- Pending -->
 <div id="pending">
-  <h1>Request Being Reviewed</h1>
+  <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+  <h1>Request being reviewed</h1>
   <p>Your sign-up request is being reviewed. We'll send you an email once your account is approved.</p>
   <div class="actions">
     <button class="primary" onclick="checkApproval()">Check Again</button>
@@ -17145,34 +17193,9 @@ body{
     <div class="modal-card">
       <button class="modal-close" onclick="closeInstallModal()">&times;</button>
       <h3 class="modal-title" id="install-modal-title">Connect this computer</h3>
-      <p class="modal-desc" id="install-modal-desc">Pick one: installer or terminal command.</p>
+      <p class="modal-desc" id="install-modal-desc"></p>
       <p class="modal-short" id="install-cli-requirement">Requires Claude CLI to be installed and logged in.</p>
-      <div class="install-methods" aria-label="Install method choices">
-        <div class="method-intro"><b>Choose one install method</b><span>Both options install the same Unchained local agent. Do not run both.</span></div>
-        <div class="method-grid">
-          <a class="method-card active" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">
-            <span class="method-label">Option A</span>
-            <b id="method-a-title">Installer</b>
-            <span class="method-cta" id="method-a-cta">Open installer page</span>
-          </a>
-          <div class="method-card">
-            <span class="method-label">Option B</span>
-            <b id="method-b-title">Terminal command</b>
-            <span class="method-cta">Use the command below</span>
-          </div>
-        </div>
-      </div>
-      <p class="modal-short">After installing, leave the agent running and return here.</p>
-      <div class="modal-code">
-        <span class="command-label">Option B command</span>
-        <code id="install-cmd">Loading command...</code>
-      </div>
-      <div class="modal-actions">
-        <a class="modal-installer" href="/install?ref=post_login_install&amp;utm_source=unchainedsky&amp;utm_medium=product&amp;utm_campaign=approved_unactivated_post_login_v1&amp;setup=agent" data-analytics-cta="post_login_native_installer">Open native installer</a>
-        <button class="modal-copy" onclick="copyInstallCmd()" id="copy-btn" data-analytics-cta="post_login_terminal_command">Copy Command</button>
-        <button class="modal-skip" onclick="closeInstallModal()" type="button">Skip for now</button>
-      </div>
-      <p class="modal-note" id="install-modal-note">Links expire in 15 minutes. Requires Python 3.8+ and curl.</p>
+""" + _LOCAL_INSTALL_ACTIONS + r"""
     </div>
   </div>
 
@@ -17224,6 +17247,20 @@ let _openCodeModelOptionsSignature = '';
 let _openCodeModelOptionsRequest = null;
 const devAuthEnabled = __DEV_AUTH_ENABLED__;
 const isLocalDevHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+// App approval and direct downloads also use this sign-in surface.
+const installTarget = _nextAfterLogin();
+if (installTarget.startsWith('/install/claim/') || installTarget === '/install' || installTarget.startsWith('/install?')) {
+  const claim = installTarget.startsWith('/install/claim/');
+  document.querySelector('#login .login-kicker').textContent = claim ? 'Device approval' : 'Local agent';
+  document.querySelector('#login .sub').textContent = claim
+    ? 'Sign in to review the connection request from the Unchained app or installer.'
+    : 'Sign in to download the local agent for this computer.';
+  document.querySelector('#login .login-card-title').textContent = 'Continue to setup';
+  document.querySelector('#login .login-card-copy').textContent = claim
+    ? 'Only approve a request you started yourself.'
+    : 'You’ll return to the installer after signing in.';
+}
 
 function _nextAfterLogin() {
   const raw = (new URLSearchParams(window.location.search).get('next') || '').trim();
@@ -17688,6 +17725,7 @@ function localInstallCommandLabel(reconnect) {
   return isWin ? 'Get PowerShell command' : 'Get terminal command';
 }
 
+let localBridgeFailures = 0;
 function localCliNameForModel() {
   const model = currentModel();
   if (model.startsWith('opencode-cli:')) return 'OpenCode CLI';
@@ -17762,15 +17800,9 @@ function openInstallModal() {
     const isWin = ua.includes('windows');
     const isMac = !isWin && !mobile
       && (ua.includes('mac os x') || ua.includes('macintosh'));
-    const aTitle = document.getElementById('method-a-title');
-    const aCta = document.getElementById('method-a-cta');
-    const bTitle = document.getElementById('method-b-title');
-    if (aTitle) aTitle.textContent = isWin ? 'Windows installer' : (isMac ? 'macOS installer' : 'Installer');
-    if (aCta) aCta.textContent = isWin ? 'Open .exe / .msi installer' : (isMac ? 'Open .dmg / .pkg installer' : 'Open the install page');
-    if (bTitle) bTitle.textContent = isWin ? 'PowerShell command' : 'Terminal command';
+    modal.querySelector('.modal-installer').textContent = isWin ? 'Open Windows installer' : (isMac ? 'Open macOS installer' : 'Open install page');
   }
-  const focusable = _installModalFocusable();
-  (focusable[0] || modal).focus({preventScroll:true});
+  modal.querySelector('.modal-installer').focus({preventScroll:true});
 }
 
 function hideInstallModal(markDismissed) {
@@ -17800,7 +17832,7 @@ function maybeAutoOpenInstallModal(chatConnected, bridgeConnected, mismatch, isC
   const fullyOffline = !chatConnected && !bridgeConnected && !mismatch;
   if (!fullyOffline || installModalAutoShown || installModalDismissed) return;
   installModalAutoShown = true;
-  showInstallCmd();
+  presentLocalInstaller();
 }
 
 async function triggerClientUpdate() {
@@ -17840,16 +17872,9 @@ function updateAgentStatusUI(data) {
   const isOpenCodeCli = model.startsWith('opencode-cli:');
   const chatConnected = !!data.chat_connected;
   const bridgeConnected = !!data.bridge_connected;
-  // Bridge status debounce: require 2 consecutive failures before showing
-  // offline.  A single success resets and shows online immediately.
-  if (typeof _bridgeFailCount === 'undefined') _bridgeFailCount = 0;
-  var debouncedBridge = bridgeConnected;
-  if (bridgeConnected) {
-    _bridgeFailCount = 0;
-  } else {
-    _bridgeFailCount++;
-    if (_bridgeFailCount < 2) debouncedBridge = true;
-  }
+  // Only tolerate a transient disconnect after a confirmed local connection.
+  localBridgeFailures = bridgeConnected ? 0 : Math.min(localBridgeFailures + 1, 2);
+  const debouncedBridge = bridgeConnected || (lastLocalSetupReady && localBridgeFailures === 1);
   const mismatch = !!data.mismatch;
   const codexCliSupported = data.codex_cli_supported !== false;
   const opencodeCliSupported = data.opencode_cli_supported !== false;
@@ -18744,7 +18769,7 @@ async function doSend() {
   const msg = input.value.trim();
   if (!msg) return;
   if (!lastLocalSetupReady) {
-    showBannerInstall();
+    presentLocalInstaller();
     return;
   }
   removeClaudeUpgradeCard();
@@ -18885,7 +18910,8 @@ async function showBannerInstall() {
   const bannerCurl = document.getElementById('banner-curl');
   const reconnect = bannerCurl && bannerCurl.dataset.reconnect === '1';
   installModalDismissed = false;
-  await showInstallCmd(reconnect);
+  presentLocalInstaller(reconnect);
+  if (!reconnect) await toggleLocalCommand();
 }
 
 function _normalizeLocalUrl(raw) {
@@ -18895,29 +18921,7 @@ function _normalizeLocalUrl(raw) {
   return s;
 }
 
-async function showInstallCmd(reconnect) {
-  const isWin = _isWindows();
-  updateLocalCliGuidance();
-  document.getElementById('install-modal-title').textContent = reconnect ? 'Reconnect this computer' : 'Connect this computer';
-  document.getElementById('install-modal-desc').textContent = reconnect
-    ? (isWin ? 'Pick one: installer or PowerShell command to reconnect this computer.' : 'Pick one: installer or terminal command to reconnect this computer.')
-    : (isWin ? 'Pick one: installer or PowerShell command.' : 'Pick one: installer or terminal command.');
-  document.getElementById('install-modal-note').textContent = isWin
-    ? 'The command is scoped to this signed-in account and expires in 15 minutes. Requires Python 3.8+.'
-    : 'The command is scoped to this signed-in account and expires in 15 minutes. Requires Python 3.8+ and curl.';
-  document.getElementById('copy-btn').textContent = 'Copy Command';
-  openInstallModal();
-  document.getElementById('install-cmd').textContent = 'Generating install command...';
-  try {
-    const r = await fetch('/web/install-token', {method: 'POST'});
-    if (!r.ok) { document.getElementById('install-cmd').textContent = 'Error: ' + (await r.json()).error; return; }
-    const data = await r.json();
-    const command = _normalizeLocalUrl(isWin ? (data.powershell_command || '') : (data.curl_command || ''));
-    document.getElementById('install-cmd').textContent = command || 'No install command available.';
-  } catch(e) {
-    document.getElementById('install-cmd').textContent = 'Error: ' + e.message;
-  }
-}
+""" + _LOCAL_INSTALL_SCRIPT + r"""
 
 function copyInstallCmd() {
   const cmd = document.getElementById('install-cmd').textContent;
@@ -24660,7 +24664,7 @@ h1{margin:0 0 8px;font-size:28px}
       <div id="approve-panel">
         <div class="row">
           <button class="btn btn-primary" id="approve-btn" onclick="approveInstall()">Approve Device</button>
-          <a class="btn btn-ghost" href="/install">View agent installer page</a>
+          <a class="btn btn-ghost" href="/install?setup=agent">View agent installer page</a>
         </div>
       </div>
       <div id="state"></div>
@@ -24827,7 +24831,7 @@ footer .spacer{margin-left:auto}
         <a href="#how">How it works</a>
         <a href="#why">Why it is local</a>
         <a href="#faq">Questions</a>
-        <a href="/install">Local agent</a>
+        <a href="/install?setup=agent">Local agent</a>
       </nav>
     </div>
 
@@ -24875,7 +24879,7 @@ footer .spacer{margin-left:auto}
       <h2>What it is not</h2>
       <div class="not">
         <ul>
-          <li>It is not the <a href="/install">local agent</a>. That one connects the Chrome you already use; this one brings its own. You can use either, or both.</li>
+          <li>The <a href="/install?setup=agent">local agent</a> connects the Chrome you already use. The desktop app brings its own browser. You can use either, or both.</li>
           <li>It is not a remote browser. Nothing is streamed from a server, and no page is rendered anywhere but here.</li>
           <li>It has no model picker. The deployment decides the model; a surface that cannot choose cannot choose wrong.</li>
           <li>It is a beta. It does not auto-update yet &mdash; updating means downloading the current build again.</li>
@@ -24897,7 +24901,7 @@ footer .spacer{margin-left:auto}
 
     <footer>
       <a href="/">Unchained</a>
-      <a href="/install">Install the local agent</a>
+      <a href="/install?setup=agent">Install the local agent</a>
       <a href="/privacy">Privacy</a>
       <a href="/data-deletion">Data deletion</a>
       <span class="spacer">UNCHAINED DRIVES. YOU NAVIGATE.</span>
@@ -25152,7 +25156,9 @@ let installClientUpdateSawDisconnect = false;
 let installClientUpdateError = '';
 const INSTALL_CLIENT_UPDATE_TIMEOUT_MS = 90000;
 const INSTALL_RETURN_PATH = '__INSTALL_RETURN_PATH__';
-const trialSetup = new URL(INSTALL_RETURN_PATH, location.origin).searchParams.get('setup') === 'trial';
+const installParams = new URL(INSTALL_RETURN_PATH, location.origin).searchParams;
+const trialSetup = installParams.get('setup') === 'trial';
+const agentSetup = installParams.get('setup') === 'agent';
 let installClientUpdateStartedAt = 0;
 let lastInstallClientStatus = null;
 
@@ -25274,7 +25280,7 @@ function toggleTrialInstaller() {
   if (!controls.hidden) document.getElementById('agree-box').focus();
 }
 
-function renderTrialConnection(connected) {
+function renderInstallConnection(connected, trial) {
   const controls = document.getElementById('install-controls');
   const ready = document.getElementById('trial-ready');
   const toggle = document.getElementById('trial-install-here');
@@ -25288,13 +25294,15 @@ function renderTrialConnection(connected) {
     toggle.textContent = 'Install on this computer';
   }
   ready.hidden = !connected;
-  document.querySelector('.hero .kicker').textContent = connected ? 'Step 3 of 3' : 'Step 2 of 3';
-  document.querySelector('.hero h1').textContent = connected ? 'A browser is connected.' : 'Install the local agent.';
+  document.querySelector('.hero .kicker').textContent = trial
+    ? (connected ? 'Step 3 of 3' : 'Step 2 of 3') : (connected ? 'Connected' : 'Local agent');
+  document.querySelector('.hero h1').textContent = connected
+    ? (trial ? 'A browser is connected.' : 'Your agent is connected.') : 'Install the local agent.';
   document.getElementById('hero-sub').textContent = connected
     ? 'Your account has a connected browser. If it’s on another computer, you can also install the local agent here.'
     : 'Download and open the installer on this computer. This page will update when your browser connects.';
   document.getElementById('hero-meta').hidden = connected;
-  document.getElementById('install-bridgestatus').textContent = connected ? 'Browser connected' : 'Waiting for connection';
+  if (trial) document.getElementById('install-bridgestatus').textContent = connected ? 'Browser connected' : 'Waiting for connection';
   if (moveFocus && !installingHere) (connected ? ready.querySelector('a') : document.getElementById('agree-box')).focus();
 }
 
@@ -25328,11 +25336,14 @@ function updateInstallAgentStatusUI(data) {
   else _setInstallPill('install-bridgestatus', 'bridge offline', '');
 
   if (trialSetup) {
-    renderTrialConnection(bridgeConnected);
+    renderInstallConnection(bridgeConnected, true);
     _setRuntimeStatus(bridgeConnected
       ? 'Return to web chat to start a task.'
       : 'Already installed? Open the local agent on this computer.', false);
     return;
+  }
+  if (agentSetup) {
+    renderInstallConnection(chatConnected && bridgeConnected && !mismatch, false);
   }
   if (chatConnected && bridgeConnected) {
     _setRuntimeStatus('Agent and browser bridge are online on this machine.', false);
@@ -25417,14 +25428,27 @@ function applyInstallCopy() {
 async function initInstallPage() {
   _installOs = _detectInstallOs();
   const desktopAvailable = applyInstallCopy();
+  const destination = installParams.get('return_to');
+  const backLink = document.querySelector('a.back');
+  if (['codex-cli', 'codex-sdk', 'opencode-cli'].includes(destination)) {
+    backLink.href = '/local?provider=' + destination;
+  } else if (['setup', 'chat-gemini', 'chat-claude', 'mcp'].includes(destination)) {
+    backLink.href = '/' + destination;
+    backLink.textContent = destination === 'setup' ? 'Back to setup' : (destination === 'mcp' ? 'Back to MCP' : 'Back to chat');
+  }
   if (trialSetup) {
     const back = document.querySelector('a.back');
     back.href = '/trial';
     back.textContent = 'Back to web chat';
-    renderTrialConnection(false);
+    renderInstallConnection(false, true);
     document.getElementById('install-runtime-status').setAttribute('role', 'status');
     document.querySelector('#ready-panel .card-lede').textContent = 'The local agent starts a dedicated Chrome workspace for web chat. Sign in there only to sites your task needs.';
     document.getElementById('install-agentstatus').hidden = true;
+  } else if (agentSetup) {
+    renderInstallConnection(false, false);
+    const action = document.querySelector('#trial-ready a');
+    action.href = backLink.href;
+    action.textContent = backLink.textContent + ' →';
   }
 
   const installButton = document.getElementById('install-btn');
@@ -25482,6 +25506,15 @@ _ONBOARDING_STYLE = r"""<link href="https://fonts.googleapis.com/css2?family=Fam
   justify-content:safe center;gap:26px;padding:32px 18px
 }
 #login .login-copy,#login .login-card{width:min(100%,600px);max-width:600px;text-align:left}
+#login .login-copy,#login .login-card{flex:none}
+#login .login-kicker{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:14px}
+#login .login-copy h1,#pending h1{text-transform:none!important}
+#login .login-card-title{font-weight:700;margin-bottom:6px}
+#login .login-card-copy{margin-bottom:18px}
+#login .login-card .g_id_signin{display:flex;justify-content:center}
+#login .login-card .trial-link{display:block;margin-top:18px}
+#pending button{font:inherit;border-radius:9px;border:1px solid var(--setup-line);background:transparent;color:var(--setup-ink);padding:10px 16px;cursor:pointer}
+#pending .actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .setup-brand{display:inline-block;font-size:13px;color:#f1ede2!important;font-weight:700;letter-spacing:.16em;text-decoration:none;margin-bottom:28px}
 .setup-brand span,#login .login-kicker,.shell .kicker,.shell .brand span{color:#ff6a3d}
 #login .login-copy h1,#pending h1,.shell .hero h1{
@@ -25512,6 +25545,8 @@ _ONBOARDING_STYLE = r"""<link href="https://fonts.googleapis.com/css2?family=Fam
 }
 #install-modal .modal-installer,#trial-ready a{width:100%;margin-top:12px}
 #trial-install-here{display:block;margin:12px auto 0}
+#step-connect .setup-install-primary{display:inline-block;margin:14px 0;padding:12px 20px;background:#b6f25c;color:#111409;font-weight:700;text-decoration:none;border-radius:9px}
+#setup-command summary{cursor:pointer;font-size:14px;padding:10px 0}
 #install-modal #command-toggle{display:block;margin:10px auto 0;background:none;color:var(--setup-soft);font:inherit;border:0;padding:10px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 #install-modal #command-panel[hidden]{display:none}
 #install-modal .modal-installer:hover,.shell .btn-primary:hover,#pending button:first-of-type:hover{filter:brightness(1.08)}
@@ -25528,6 +25563,21 @@ _ONBOARDING_STYLE = r"""<link href="https://fonts.googleapis.com/css2?family=Fam
 </style>"""
 TRIAL_CHAT_HTML = TRIAL_CHAT_HTML.replace("</head>", _ONBOARDING_STYLE + "</head>", 1)
 INSTALL_ONBOARD_HTML = INSTALL_ONBOARD_HTML.replace("</head>", _ONBOARDING_STYLE + "</head>", 1)
+INSTALL_CLAIM_HTML = INSTALL_CLAIM_HTML.replace("</head>", _ONBOARDING_STYLE + "</head>", 1)
+
+
+def _style_provider_entry(html: str, *, return_to: str = "") -> str:
+    if return_to:
+        html = html.replace('href="/install" id="banner-connect"',
+                            f'href="/install?setup=agent&amp;return_to={return_to}" id="banner-connect"')
+    return html.replace("</head>", _ONBOARDING_STYLE + "</head>", 1)
+
+
+CLAUDE_CHAT_HTML = _style_provider_entry(CLAUDE_CHAT_HTML)
+CHAT_HTML = _style_provider_entry(CHAT_HTML)
+CHAT_CODEX_HTML = _style_provider_entry(CHAT_CODEX_HTML)
+CHAT_GEMINI_HTML = _style_provider_entry(CHAT_GEMINI_HTML, return_to="chat-gemini")
+CHAT_CLAUDE_SDK_HTML = _style_provider_entry(CHAT_CLAUDE_SDK_HTML, return_to="chat-claude")
 
 SETUP_HTML = r"""<!DOCTYPE html>
 <html lang="en">
@@ -25799,8 +25849,15 @@ body{
 
 <!-- Login -->
 <div id="login">
-  <h1>Unchained</h1>
-  <div class="sub">Setup &amp; Provisioning</div>
+  <section class="login-copy">
+    <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+    <div class="login-kicker">Provider setup</div>
+    <h1>Sign in to Unchained.</h1>
+    <div class="sub">Connect the local agent and choose which AI provider to use for browser tasks.</div>
+  </section>
+  <section class="login-card">
+  <div class="login-card-title">Setup &amp; Provisioning</div>
+  <p class="login-card-copy">Review access before connecting your provider.</p>
   <div id="google-auth">
     <div id="g_id_onload"
          data-client_id="__GOOGLE_CLIENT_ID__"
@@ -25822,11 +25879,13 @@ body{
     <div style="color:var(--muted);font-size:11px;margin-top:6px">No Google OAuth configured — using local dev auth</div>
   </div>
   <div id="loginerr"></div>
+  </section>
 </div>
 
 <!-- Pending -->
 <div id="pending">
-  <h1 style="font-size:28px;color:var(--accent);letter-spacing:1px">Request Being Reviewed</h1>
+  <a class="setup-brand" href="/#start">UN<span>CHAIN</span>ED</a>
+  <h1>Request being reviewed</h1>
   <p style="color:var(--muted);font-size:15px;max-width:400px">Your sign-up request is being reviewed. We'll send you an email once your account is approved.</p>
   <button onclick="checkApproval()" style="margin-top:16px;padding:10px 24px;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);font-size:14px;cursor:pointer">Check Again</button>
   <button onclick="backToLogin()" style="margin-top:8px;padding:10px 24px;border:1px solid #444;border-radius:8px;background:transparent;color:var(--muted);font-size:14px;cursor:pointer">Use a Different Account</button>
@@ -25860,7 +25919,7 @@ body{
       <span class="detail" id="setup-banner-detail">Start the installer to enable chat and browser control.</span>
     </div>
     <a href="#" onclick="showSetupInstallCmd();return false" id="setup-banner-curl">Install (curl)</a>
-    <a href="/install" id="setup-banner-connect">Download Agent Installer</a>
+    <a href="/install?setup=agent&amp;return_to=setup" id="setup-banner-connect">Download Agent Installer</a>
   </div>
 
   <div id="setup-install-modal">
@@ -25889,11 +25948,15 @@ body{
         <span class="agent-dot" id="agent-dot"></span>
         <span class="agent-label" id="agent-label">Agent Offline</span>
       </div>
-      <p id="setup-connect-desc" style="color:var(--muted);font-size:13px;margin-bottom:10px">Run this in your terminal:</p>
       <div class="trust-note"><strong>Local connection</strong>The agent runs on this computer and connects your Chrome over an authenticated tunnel. Quit the agent to stop browser automation.</div>
+      <a class="setup-install-primary" href="/install?setup=agent&amp;return_to=setup">Open installer</a>
+      <details id="setup-command" ontoggle="if(this.open) loadInstallCmd()">
+      <summary>Use a terminal command instead</summary>
+      <p id="setup-connect-desc" style="color:var(--muted);font-size:13px;margin-bottom:10px">Run this in your terminal:</p>
       <div class="install-cmd" id="setup-install-cmd">Loading...</div>
       <button class="copy-btn" onclick="copySetupCmd(this)">Copy</button>
       <p id="setup-connect-note" style="color:var(--muted);font-size:11px;margin-top:12px">Requires Python 3 and curl. Link expires in 15 minutes.</p>
+      </details>
     </div>
 
     <!-- Step: Choose Chrome Profile -->
@@ -26286,7 +26349,7 @@ async function init() {
     document.getElementById('relay-mode-hint').style.display = 'block';
     document.getElementById('manual-key-section').style.display = 'block';
     updateProvisionUiTexts();
-    await Promise.all([loadInstallCmd(), checkAgentStatus(), loadProvisionStatus()]);
+    await Promise.all([checkAgentStatus(), loadProvisionStatus()]);
   }
   if (!statusPollTimer) statusPollTimer = setInterval(checkAgentStatus, 5000);
 }
@@ -28821,7 +28884,7 @@ def _apply_modern_setup_theme(html: str) -> str:
     return html.replace("</head>", "\n" + "\n".join(parts) + "\n</head>", 1)
 
 
-SETUP_HTML = _apply_modern_setup_theme(SETUP_HTML)
+SETUP_HTML = _style_provider_entry(_apply_modern_setup_theme(SETUP_HTML))
 
 
 # ---------------------------------------------------------------------------
@@ -29161,7 +29224,7 @@ ddm(flags="--text")</pre>
     <footer class="footer">
       <a href="/mcp-guide">MCP Docs</a> &middot;
       <a href="/local">Open Chat</a> &middot;
-      <a href="/install">Install Agent</a> &middot;
+      <a href="/install?setup=agent&amp;return_to=mcp">Install Agent</a> &middot;
       <a href="/">Home</a>
     </footer>
   </div>

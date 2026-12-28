@@ -106,6 +106,7 @@ ROUTE_SPECS: tuple[RouteSpec, ...] = (
     ("GET", "/chat", "web_app.handlers.pages:handle_chat_redirect"),
     ("GET", "/trial", "web_app.handlers.pages:handle_trial_page"),
     ("GET", "/workspace", "web_app.handlers.pages:handle_workspace_page"),
+    ("GET", "/workspace/", "web_app.handlers.pages:handle_workspace_page"),
     ("GET", "/chat-gemini", "web_app.handlers.pages:handle_chat_gemini_page"),
     ("GET", "/chat-codex", "web_app.handlers.pages:handle_chat_codex_page"),
     ("GET", "/chat-claude", "web_app.handlers.pages:handle_chat_claude_page"),
