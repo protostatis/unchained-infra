@@ -41,7 +41,7 @@ PAGES = {
 
 
 async def check(browser, path):
-    page = await browser.new_page()
+    page = await browser.new_page(viewport={"width": 390, "height": 844} if path in ("/chat", "/trial") else None)
     page.set_default_timeout(5000)
     errors, commands = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -94,13 +94,18 @@ async def check(browser, path):
         pending, approved = False, True
         await page.goto(ORIGIN + path)
         await page.locator("#main").wait_for()
-        if path in ("/setup", "/chat-gemini", "/chat-claude"):
-            if path == "/setup":
+        setup = urlsplit(path).path == "/setup"
+        if setup or path in ("/chat-gemini", "/chat-claude"):
+            if setup:
                 await page.evaluate("acceptConsent()")
-            link = page.locator("#setup-banner-connect" if path == "/setup" else "#banner-connect")
+                if path == "/setup":
+                    await page.locator("#provider-select").select_option("codex-sdk")
+                    destination = "/setup?provider=codex-sdk"
+                assert await page.locator(".setup-install-primary").get_attribute("href") == await page.locator("#setup-banner-connect").get_attribute("href")
+            link = page.locator("#setup-banner-connect" if setup else "#banner-connect")
             href = await link.get_attribute("href")
             assert "setup=agent" in href and not commands, path
-            await page.goto(ORIGIN + href)
+            await link.click()
         else:
             await page.locator("#install-modal").wait_for()
             assert await page.locator("#command-panel").is_hidden() and not commands, path
@@ -120,13 +125,29 @@ async def check(browser, path):
         assert ORIGIN + parse_qs(login.query)["next"][0] == install_url, path
         # Simulate a provider redirect returning to the sign-in URL with a session.
         approved = True
-        await page.reload()
+        if path in ("/workspace", "/local"):
+            callback = page.url
+            await page.goto(callback + "&auth_error=github_denied")
+            await page.locator("#loginerr").wait_for()
+            assert "canceled" in await page.locator("#loginerr").inner_text()
+            await page.goto(callback)
+        else:
+            await page.reload()
         await page.wait_for_url(install_url)
         await page.locator("#ready-panel").wait_for()
         connected = True
         await page.evaluate("checkInstallAgentStatus()")
         await page.locator("#trial-ready a").click()
         await page.wait_for_url(ORIGIN + destination)
+        if setup:
+            await page.locator("#main").wait_for()
+            assert await page.locator("#provider-select").input_value() == destination.split("=")[1]
+        if path == "/local":
+            await page.goto(ORIGIN + "/install?setup=agent&return_to=mcp")
+            await page.locator("#ready-panel").wait_for()
+            await page.evaluate("updateInstallAgentStatusUI({bridge_connected:true,chat_connected:false})")
+            assert await page.locator("#trial-ready a").is_visible()
+            assert await page.locator("#trial-ready a").get_attribute("href") == ORIGIN + "/mcp"
         assert not errors, (path, errors)
     await page.close()
     print("PASS", path)
@@ -139,7 +160,7 @@ async def main():
             browser = await pw.chromium.launch(channel="chrome")
             for path in ("/workspace", "/trial", "/chat", "/app", "/local", "/local?provider=codex-cli",
                          "/local?provider=codex-sdk", "/local?provider=opencode-cli", "/setup",
-                         "/chat-gemini", "/chat-claude"):
+                         "/setup?provider=claude-sdk", "/setup?provider=codex-sdk", "/chat-gemini", "/chat-claude"):
                 await check(browser, path)
             await browser.close()
 

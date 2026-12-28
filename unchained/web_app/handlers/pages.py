@@ -300,6 +300,10 @@ async def handle_install_page(request: web.Request) -> web.Response:
         "codex-cli", "codex-sdk", "opencode-cli", "setup", "chat-gemini", "chat-claude", "mcp",
     ):
         return_params["return_to"] = request.query["return_to"]
+        if return_params["return_to"] == "setup" and request.query.get("provider") in (
+            "gemini", "claude-sdk", "codex-sdk", "codex-cli",
+        ):
+            return_params["provider"] = request.query["provider"]
     install_return_path = "/install"
     if return_params:
         install_return_path = f"/install?{urlencode(return_params)}"
@@ -604,15 +608,16 @@ async def handle_trial_page(request: web.Request) -> web.Response:
     auth_info = core._authenticate(request)
     # A provider callback reloads this page with a cookie. Resume the exact
     # installer before the funded-account redirect. Never redirect to raw next.
-    if auth_info:
-        target = getattr(request, "query", {}).get("next", "")
+    query = getattr(request, "query", {})
+    if auth_info and not query.get("auth_error"):
+        target = query.get("next", "")
         if target.startswith("/install?"):
             params = parse_qs(target.partition("?")[2])
             if params.get("setup") == ["trial"]:
                 campaign = {k: params[k][0] for k in ("ref", "utm_source", "utm_medium", "utm_campaign", "task")
                             if k in params and re.fullmatch(r"[A-Za-z0-9._:-]{1,96}", params[k][0])}
                 raise web.HTTPFound("/install?" + urlencode({**campaign, "setup": "trial"}))
-    if auth_info and not core._is_pending_user(auth_info):
+    if auth_info and not query.get("auth_error") and not core._is_pending_user(auth_info):
         funded = await _has_received_hosted_credit(core, auth_info)
         if funded is None:
             raise web.HTTPServiceUnavailable(

@@ -10030,6 +10030,10 @@ async function devLogin() {
 }
 
 async function checkSession() {
+  if (new URLSearchParams(location.search).get('auth_error')) {
+    document.getElementById('login').style.display = 'flex';
+    return;
+  }
   try {
     const r = await fetch('/auth/me', {
       credentials: 'include',
@@ -17250,6 +17254,7 @@ const isLocalDevHost = ['localhost', '127.0.0.1'].includes(window.location.hostn
 
 // App approval and direct downloads also use this sign-in surface.
 const installTarget = _nextAfterLogin();
+const loginFailed = !!new URLSearchParams(location.search).get('auth_error');
 if (installTarget.startsWith('/install/claim/') || installTarget === '/install' || installTarget.startsWith('/install?')) {
   const claim = installTarget.startsWith('/install/claim/');
   document.querySelector('#login .login-kicker').textContent = claim ? 'Device approval' : 'Local agent';
@@ -17327,6 +17332,10 @@ async function checkSession() {
   try {
     const r = await fetch('/auth/me');
     const data = await r.json();
+    if (loginFailed) {
+      document.getElementById('login').style.display = 'flex';
+      return;
+    }
     if (data.authenticated) {
       agentId = data.agent_id; _isAdmin = !!data.is_admin; _userName = data.name || ''; _userPicture = data.picture || '';
       if (_redirectAfterLoginIfNeeded()) return;
@@ -20082,6 +20091,12 @@ function firstLookAttributionSuffix() {
   return query ? ('?' + query) : '';
 }
 
+function firstLookInstallerUrl() {
+  const params = new URLSearchParams(firstLookAttributionSuffix());
+  params.set('setup', 'agent');
+  return '/install?' + params.toString();
+}
+
 function applyFirstLookAttribution(root) {
   const scope = root || document;
   const suffix = firstLookAttributionSuffix();
@@ -20090,7 +20105,8 @@ function applyFirstLookAttribution(root) {
     link.dataset.analyticsCta = baseHref === '/install'
       ? 'first_look_install'
       : 'first_look_trial';
-    if (suffix) link.setAttribute('href', baseHref + suffix);
+    if (baseHref === '/install') link.setAttribute('href', firstLookInstallerUrl());
+    else if (suffix) link.setAttribute('href', baseHref + suffix);
   });
 }
 
@@ -21202,7 +21218,7 @@ async function doSend() {
               trialLink.dataset.analyticsCta = 'first_look_complete_trial';
               trialLink.textContent = 'Start free trial \u2192';
               var installLink = document.createElement('a');
-              installLink.href = '/install' + firstLookAttributionSuffix();
+              installLink.href = firstLookInstallerUrl();
               installLink.dataset.analyticsCta = 'first_look_complete_install';
               installLink.textContent = 'Connect this browser';
               nudgeActions.appendChild(trialLink);
@@ -21790,7 +21806,7 @@ body.agent-view-open #main #modelrow{padding:8px 10px 0!important}
 body.agent-view-open #main #chat{padding:14px 12px!important;gap:9px!important}
 body.agent-view-open #main #chat-hints{padding-top:14px!important}
 body.agent-view-open #main #inputbar{margin:0 9px 9px;padding:8px!important;border:1px solid rgba(183,205,228,.16)!important;border-radius:17px!important;background:rgba(6,9,13,.72)!important}
-body.agent-view-open #download-banner{display:none!important}
+body.agent-view-open #download-banner{flex-wrap:wrap;gap:8px}
 .agent-view-chat-controls{display:none;align-items:center;gap:6px}
 .chat-size-btn{width:32px;min-width:32px;height:32px;padding:0;border:1px solid rgba(183,205,228,.22);border-radius:50%;background:rgba(183,205,228,.06);color:#b5c0cd;cursor:pointer;transition:border-color .15s,color .15s,background .15s,transform .15s;flex-shrink:0;align-items:center;justify-content:center}
 .chat-size-btn:hover{border-color:rgba(110,231,161,.45);color:#c8f6d7;background:rgba(110,231,161,.08)}
@@ -25342,26 +25358,31 @@ function updateInstallAgentStatusUI(data) {
       : 'Already installed? Open the local agent on this computer.', false);
     return;
   }
+  if (agentSetup && installParams.get('return_to') === 'mcp') {
+    renderInstallConnection(bridgeConnected, false);
+    _setRuntimeStatus(bridgeConnected ? 'Browser connected. Return to MCP.' : 'Waiting for a browser connection.', false);
+    return;
+  }
   if (agentSetup) {
     renderInstallConnection(chatConnected && bridgeConnected && !mismatch, false);
-  }
-  if (chatConnected && bridgeConnected) {
-    _setRuntimeStatus('Agent and browser bridge are online on this machine.', false);
-    return;
-  }
-  if (chatConnected && !bridgeConnected) {
-    _setRuntimeStatus('Chat agent is online, but browser bridge is offline on this machine.', true);
-    return;
-  }
-  if (!chatConnected && bridgeConnected) {
-    _setRuntimeStatus('Browser bridge is online, but chat agent is offline on this machine.', true);
-    return;
   }
   if (mismatch) {
     _setRuntimeStatus('A different machine currently owns the active chat agent for this account.', true);
     return;
   }
-  _setRuntimeStatus('Local chat agent and browser bridge are offline on this machine.', true);
+  if (chatConnected && bridgeConnected) {
+    _setRuntimeStatus('Your account has an online agent and browser bridge.', false);
+    return;
+  }
+  if (chatConnected && !bridgeConnected) {
+    _setRuntimeStatus('Chat agent is online, but the browser bridge is offline.', true);
+    return;
+  }
+  if (!chatConnected && bridgeConnected) {
+    _setRuntimeStatus('Browser bridge is online, but the chat agent is offline.', true);
+    return;
+  }
+  _setRuntimeStatus('Local chat agent and browser bridge are offline.', true);
 }
 
 async function checkInstallAgentStatus() {
@@ -25434,6 +25455,10 @@ async function initInstallPage() {
     backLink.href = '/local?provider=' + destination;
   } else if (['setup', 'chat-gemini', 'chat-claude', 'mcp'].includes(destination)) {
     backLink.href = '/' + destination;
+    const provider = installParams.get('provider');
+    if (destination === 'setup' && ['gemini', 'claude-sdk', 'codex-sdk', 'codex-cli'].includes(provider)) {
+      backLink.href += '?provider=' + provider;
+    }
     backLink.textContent = destination === 'setup' ? 'Back to setup' : (destination === 'mcp' ? 'Back to MCP' : 'Back to chat');
   }
   if (trialSetup) {
@@ -26127,6 +26152,11 @@ function rememberLastRoute(route) {
 
 function rememberSetupRoute(provider) {
   const p = String(provider || 'gemini').trim().toLowerCase();
+  if (['gemini', 'claude-sdk', 'codex-sdk', 'codex-cli'].includes(p)) {
+    document.querySelectorAll('#setup-banner-connect, .setup-install-primary').forEach(link => {
+      link.href = '/install?setup=agent&return_to=setup&provider=' + p;
+    });
+  }
   if (p === 'claude-sdk' || p === 'codex-sdk' || p === 'gemini') {
     rememberLastRoute('/setup?provider=' + p);
   } else if (p === 'codex-cli') {

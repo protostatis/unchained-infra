@@ -218,6 +218,19 @@ class TestHostedWorkspaceRouting(unittest.IsolatedAsyncioTestCase):
                     await pages.handle_trial_page(SimpleNamespace(query={"next": target}))
                 self.assertEqual(raised.exception.headers["Location"], expected)
 
+    async def test_trial_installer_callback_with_pending_session(self):
+        from web_app.handlers import pages
+
+        request = SimpleNamespace(query={"next": "/install?setup=trial", "auth_pending": "1"})
+        # Pending accounts without a key need the review screen. A trial user
+        # with an active key already has authenticated trial access via /auth/me.
+        with patch.object(pages, "_core", return_value=self._core(None)):
+            self.assertEqual((await pages.handle_trial_page(request)).status, 200)
+        core = self._core({"user_id": "trial", "pending": True, "user_type": "trial"})
+        with patch.object(pages, "_core", return_value=core), self.assertRaises(aiohttp_web.HTTPFound) as raised:
+            await pages.handle_trial_page(request)
+        self.assertEqual(raised.exception.headers["Location"], "/install?setup=trial")
+
     async def test_funded_trial_request_redirects_to_workspace(self):
         from web_app.handlers import pages
 
